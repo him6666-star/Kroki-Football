@@ -19,3 +19,7 @@ LG webOS TV'ler (ör. 49UF8507, webOS 2.0) için Wi‑Fi kumanda. TV'ye `ws://TV
 - Bulma: mDNS `_androidtvremote2._tcp` + yerel /24 ağda 6466 portu taraması. Kutu ağda "Connect TV" adıyla görünüyor.
 - Mesajlar androidtvremote2 (Python) kütüphanesinin protobuf tanımlarıyla bayt bayt karşılaştırıldı.
 - Ekran gerçek TV+ kumandasının düzeninde. Kaynak, tv⏻, ses ve sessiz tuşları LG TV'ye gider (Wi‑Fi ya da kızılötesi); diğer tuşlar kutuya (Android tuş kodları: TV+=HOME 3, menü 82, geri 4, bilgi 165, çıkış 111, R 130, pr 166/167, renkli 183-186, kutu ⏻ 26).
+
+## LG bağlantısı (yerel WebSocket)
+- WebView'in WebSocket'i yerine `java/TvWs.java` (JS köprüsü `TvWs`): önce ws://IP:3000, açılmazsa wss://IP:3001 (TV'nin öz imzalı sertifikası kabul edilir). Çalışan port `tv.port` olarak saklanır.
+- Arama telefonun gerçek alt ağında 3000/3001 portu açık cihazları tarar. Bağlanamayınca "Bağlantı kontrolü" kutusu port durumlarını gösterir (open/closed/timeout).

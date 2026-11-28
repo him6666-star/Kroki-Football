@@ -248,6 +248,7 @@ body.tvp .tabs{display:none}
   <h3>Elle gir</h3>
   <input id="ipIn" placeholder="örn. 192.168.1.35" inputmode="decimal">
   <button class="btn" id="ipGo">Bağlan</button>
+  <div id="diagBox" class="hidden" style="margin-top:12px;padding:12px;border-radius:12px;background:#3a2a00;color:#ffd77a;font-size:13px;line-height:1.4"><b>Bağlantı kontrolü:</b> <span id="diagTxt"></span></div>
   <div id="savedBox" class="hidden"><h3>Kayıtlı TV</h3><div class="list" id="savedList"></div></div>
   <button class="btn" id="connClose" style="background:transparent;color:var(--mut)">Kapat</button>
 </div></div>
@@ -256,7 +257,15 @@ body.tvp .tabs{display:none}
 <div class="ov hidden" id="ovPair"><div class="sheet" style="text-align:center">
   <div style="font-size:46px">📺</div>
   <h2>TV'de onay ver</h2>
-  <p>TV ekranında “Bu cihazın bağlanmasına izin verilsin mi?” sorusu çıktı. TV'nin kendi kumandasıyla <b>Evet / Kabul</b>'e bas. Bu sadece ilk seferde gerekir.</p>
+  <p>TV ekranında “Bu cihazın bağlanmasına izin verilsin mi?” sorusu çıktı. <b>Evet / Kabul</b>'e bas. Bu sadece ilk seferde gerekir.</p>
+  <div id="pairIr" class="hidden">
+    <p style="margin:4px 0 8px">TV kumandan yoksa: telefonu TV'ye doğrult, bu tuşlarla <b>Kabul</b>'ü seçip <b>OK</b>'a bas (kızılötesi).</p>
+    <div style="display:grid;grid-template-columns:repeat(3,64px);grid-template-rows:repeat(3,52px);gap:8px;justify-content:center;margin:8px 0">
+      <span></span><button data-ir="UP">▲</button><span></span>
+      <button data-ir="LEFT">◀</button><button data-ir="ENTER" style="background:var(--acc);color:#fff;font-weight:700">OK</button><button data-ir="RIGHT">▶</button>
+      <span></span><button data-ir="DOWN">▼</button><span></span>
+    </div>
+  </div>
   <button class="btn" id="pairCancel">Vazgeç</button>
 </div></div>
 
@@ -332,18 +341,55 @@ function setState(s,sub){
   if(s!=="on") $("volBadge").textContent="";
 }
 
+/* ---------- Yerel (Android) WebSocket: ws:// ve TV'nin kendi sertifikalı wss:// bağlantısı ---------- */
+var nws={}, nwsSeq=0;
+function NativeWS(url){
+  var self=this; this.readyState=0; this.id="w"+(++nwsSeq); nws[this.id]=this;
+  setTimeout(function(){ try{ window.TvWs.open(self.id,url); }catch(e){ self._fin(); } },0);
+}
+NativeWS.prototype.send=function(t){ if(this.readyState===1) window.TvWs.send(this.id,t); };
+NativeWS.prototype.close=function(){ if(this.readyState>=2) return; window.TvWs.close(this.id); this._fin(); };
+NativeWS.prototype._fin=function(){ if(this.readyState===3) return; this.readyState=3; delete nws[this.id]; var f=this.onclose; if(f) setTimeout(function(){ f({}); },0); };
+window.tvwsEvent=function(id,type,data){
+  var w=nws[id]; if(!w) return;
+  if(type==="open"){ w.readyState=1; if(w.onopen) w.onopen({}); }
+  else if(type==="message"){ if(w.onmessage) w.onmessage({data:data}); }
+  else { if(type==="error"&&w.onerror) w.onerror({message:data}); w._fin(); }
+};
+function mkWS(url){ return window.TvWs ? new NativeWS(url) : new WebSocket(url); }
+function lgUrls(ip){
+  var a="ws://"+ip+":3000", b="wss://"+ip+":3001";
+  if(!window.TvWs) return [a];
+  return (tv&&tv.ip===ip&&tv.port===3001)?[b,a]:[a,b];
+}
+function diagnose(ip){
+  if(!window.TvWs||!window.TvWs.probe) return;
+  setTimeout(function(){
+    var r=""; try{ r=window.TvWs.probe(ip); }catch(e){ return; }
+    var o3000=/3000:open/.test(r), o3001=/3001:open/.test(r);
+    var msg = (o3000||o3001) ? "TV "+ip+" adresinde yanıt veriyor ama kumanda bağlantısını kabul etmedi. TV'yi kapatıp açıp tekrar dene."
+      : /timeout/.test(r) ? "Bu adreste cihaz yanıt vermiyor ("+ip+"). TV açık mı, IP doğru mu?"
+      : "TV "+ip+" adresinde ama kumanda portları kapalı. TV'de Ayarlar › Ağ › LG Connect Apps'i kapatıp yeniden aç, sonra TV'yi yeniden başlat.";
+    $("diagTxt").textContent=msg+"  ["+r+"]"; show("diagBox"); show("ovConn");
+  },0);
+}
+
 /* ---------- SSAP bağlantısı ---------- */
-function connect(ip, interactive){
+function connect(ip, interactive, attempt){
+  attempt=attempt||0;
   clearTimeout(retryT); wantConn=true;
   if(ws){try{ws.onclose=null;ws.close()}catch(e){}} closePointer();
   if(!tv||tv.ip!==ip) tv={ip:ip,key:(tv&&tv.ip===ip)?tv.key:null,name:null};
+  if(attempt===0) hide("diagBox");
   setState("wait");
+  var urls=lgUrls(ip), url=urls[attempt];
   var sock;
-  try{ sock = new WebSocket("ws://"+ip+":3000"); }catch(e){ setState("off","Bağlanamadı"); return; }
+  try{ sock = mkWS(url); }catch(e){ setState("off","Bağlanamadı"); return; }
   ws=sock;
   var opened=false, to=setTimeout(function(){ if(!opened){ try{sock.close()}catch(e){} } },5000);
   sock.onopen=function(){
     opened=true; clearTimeout(to);
+    var port=/:3001/.test(url)?3001:3000; if(tv.port!==port){ tv.port=port; store.set("tv",tv); }
     var p = JSON.parse(JSON.stringify(PAIRING));
     if(tv.key) p["client-key"]=tv.key;
     sock.send(JSON.stringify({type:"register",id:"reg0",payload:p}));
@@ -351,7 +397,7 @@ function connect(ip, interactive){
   sock.onmessage=function(ev){
     var m; try{m=JSON.parse(ev.data)}catch(e){return}
     if(m.id==="reg0"){
-      if(m.type==="response" && m.payload && m.payload.pairingType==="PROMPT"){ if(interactive||!tv.key) show("ovPair"); setState("wait","TV'de onay bekleniyor"); return; }
+      if(m.type==="response" && m.payload && m.payload.pairingType==="PROMPT"){ if(interactive||!tv.key) showPair(); setState("wait","TV'de onay bekleniyor"); return; }
       if(m.type==="registered"){
         hide("ovPair"); hide("ovConn");
         tv.key = m.payload["client-key"]; store.set("tv",tv); rememberIp(ip);
@@ -365,8 +411,9 @@ function connect(ip, interactive){
   sock.onclose=function(){
     clearTimeout(to); if(ws!==sock) return;
     ws=null; closePointer(); hide("ovPair");
+    if(!opened && attempt+1<urls.length){ connect(ip, interactive, attempt+1); return; }
     var was=state; setState("off", opened?"Bağlantı koptu":"TV bulunamadı ("+ip+")");
-    if(!opened && interactive) toast("TV'ye ulaşılamadı. TV açık ve aynı Wi‑Fi'da mı?");
+    if(!opened && interactive){ toast("TV'ye ulaşılamadı."); diagnose(ip); }
     if(wantConn && document.visibilityState==="visible") retryT=setTimeout(function(){ if(tv) connect(tv.ip,false) }, was==="on"?1500:4000);
   };
 }
@@ -404,7 +451,7 @@ var pQueue=[];
 function openPointer(){
   req("ssap://com.webos.service.networkinput/getPointerInputSocket",{},function(p){
     if(!p||!p.socketPath) return;
-    try{ pws=new WebSocket(p.socketPath); }catch(e){ return; }
+    try{ pws=mkWS(p.socketPath); }catch(e){ return; }
     pws.onopen=function(){ while(pQueue.length) pws.send(pQueue.shift()); };
     pws.onclose=function(){ pws=null; };
   });
@@ -467,6 +514,7 @@ function wake(){
 }
 
 /* ---------- Tuş bağlama (basılı tutunca tekrar) ---------- */
+function showPair(){ $("pairIr").classList.toggle("hidden",!hasIr()); show("ovPair"); }
 function bindPress(el, fire){
   var rep=el.hasAttribute("data-rep"), t1=null, t2=null;
   function stop(){ clearTimeout(t1); clearInterval(t2); t1=t2=null; }
@@ -477,6 +525,7 @@ function bindPress(el, fire){
   ["pointerup","pointerleave","pointercancel"].forEach(function(ev){ el.addEventListener(ev,stop); });
   el.addEventListener("contextmenu",function(e){e.preventDefault()});
 }
+[].forEach.call(document.querySelectorAll("[data-ir]"),function(el){ bindPress(el,function(){ ir(el.getAttribute("data-ir")); }); });
 [].forEach.call(document.querySelectorAll("[data-btn]"),function(el){ bindPress(el,function(){ button(el.getAttribute("data-btn")); }); });
 [].forEach.call(document.querySelectorAll("[data-act]"),function(el){ var a=el.getAttribute("data-act"); bindPress(el,function(){ acts[a](); }); });
 [].forEach.call(document.querySelectorAll("[data-media]"),function(el){ var a=el.getAttribute("data-media"); bindPress(el,function(){ if(useIr()) ir(a.toUpperCase()); else req("ssap://media.controls/"+a); }); });
@@ -563,6 +612,11 @@ function probe(ip,ms){
 }
 var scanning=false;
 function scan(){
+  if(window.TvWs && window.TvWs.scan){
+    if(scanning) return; scanning=true; $("scanList").innerHTML=""; show("scanBox"); $("scanBtn").disabled=true;
+    $("scanBar").style.width="30%"; $("scanTxt").textContent="Aranıyor… ("+(window.TvWs.prefix()||"?")+".x)";
+    window.TvWs.scan(); return;
+  }
   if(scanning) return; scanning=true;
   var nets=[], seen={}; store.get("ips",[]).concat(tv&&tv.ip?[tv.ip]:[]).forEach(function(ip){ var n=ip.split(".").slice(0,3).join("."); if(!seen[n]){seen[n]=1;nets.push(n)} });
   ["192.168.1","192.168.0","192.168.2","192.168.3","10.0.0","192.168.10","192.168.100"].forEach(function(n){ if(!seen[n]){seen[n]=1;nets.push(n)} });
@@ -588,6 +642,18 @@ function scan(){
     else if(found.length===1) connect(found[0],true);
   }
 }
+window.lgScanEvent=function(type,ip){
+  if(type==="found"){
+    if(document.querySelector('#scanList [data-ip="'+ip+'"]')) return;
+    var b=document.createElement("button"); b.setAttribute("data-ip",ip); b.innerHTML="<span>📺 TV · </span><span style='color:var(--acc)'>Bağlan ›</span>"; b.firstChild.textContent+=ip;
+    b.onclick=function(){ connect(ip,true); }; $("scanList").appendChild(b); $("scanTxt").textContent="Bulunan TV'ler:";
+  } else if(type==="done"){
+    scanning=false; $("scanBtn").disabled=false; $("scanBar").style.width="100%";
+    var n=$("scanList").children.length;
+    if(!n) $("scanTxt").textContent="TV bulunamadı. LG Connect Apps açık mı? IP'yi elle girmeyi dene.";
+    else if(n===1) $("scanList").children[0].click();
+  }
+};
 $("scanBtn").onclick=scan;
 $("ipGo").onclick=function(){ var ip=$("ipIn").value.trim(); if(!/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)){ toast("Geçerli bir IP yaz (örn. 192.168.1.35)"); return; } connect(ip,true); };
 $("connClose").onclick=function(){ hide("ovConn"); };

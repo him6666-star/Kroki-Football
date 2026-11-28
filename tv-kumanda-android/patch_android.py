@@ -56,7 +56,58 @@ public class MainActivity extends BridgeActivity {
             wv.addJavascriptInterface(new Wol(), "TvWol");
             wv.addJavascriptInterface(new Ir(), "TvIr");
             wv.addJavascriptInterface(new Atv(), "TvAtv");
+            wv.addJavascriptInterface(new Ws(), "TvWs");
         } catch (Exception e) { }
+    }
+
+    /** Telefonun yerel ağ öneki (ör. 192.168.1) */
+    static String localPrefix() {
+        String prefix = null;
+        try {
+            for (NetworkInterface ni : Collections.list(NetworkInterface.getNetworkInterfaces())) {
+                if (!ni.isUp() || ni.isLoopback()) continue;
+                for (InetAddress a : Collections.list(ni.getInetAddresses())) {
+                    if (a instanceof Inet4Address && a.isSiteLocalAddress()) {
+                        String ip = a.getHostAddress();
+                        if (prefix == null || ni.getName().startsWith("wlan")) prefix = ip.substring(0, ip.lastIndexOf('.'));
+                    }
+                }
+            }
+        } catch (Exception e) { }
+        return prefix;
+    }
+
+    /** LG TV bağlantısı: yerel WebSocket (ws:3000 / wss:3001) */
+    private TvWs tvws;
+    private void jsCall(final String fn, final String a, final String b, final String c) {
+        runOnUiThread(new Runnable() { public void run() {
+            try {
+                String args = JSONObject.quote(a) + "," + JSONObject.quote(b) + (c == null ? "" : "," + JSONObject.quote(c));
+                getBridge().getWebView().evaluateJavascript("window." + fn + "&&window." + fn + "(" + args + ")", null);
+            } catch (Exception e) { }
+        }});
+    }
+    private synchronized TvWs ws() {
+        if (tvws == null) tvws = new TvWs(new TvWs.Listener() {
+            public void onEvent(String id, String t, String d) { jsCall("tvwsEvent", id, t, d); }
+        });
+        return tvws;
+    }
+    public class Ws {
+        @JavascriptInterface public void open(String id, String url) { ws().open(id, url); }
+        @JavascriptInterface public void send(String id, String text) { ws().send(id, text); }
+        @JavascriptInterface public void close(String id) { ws().close(id); }
+        @JavascriptInterface public String prefix() { String p = localPrefix(); return p == null ? "" : p; }
+        @JavascriptInterface public String probe(String ip) {
+            return "3000:" + TvWs.probe(ip, 3000, 1500) + ",3001:" + TvWs.probe(ip, 3001, 1500);
+        }
+        @JavascriptInterface public void scan() {
+            new Thread(new Runnable() { public void run() {
+                String p = localPrefix();
+                if (p != null) for (String ip : TvWs.scan(p)) jsCall("lgScanEvent", "found", ip, null);
+                jsCall("lgScanEvent", "done", "", null);
+            }}).start();
+        }
     }
 
     /** TV+ (Android TV) kumandası: JS köprüsü */
@@ -131,16 +182,7 @@ public class MainActivity extends BridgeActivity {
             // 2) yedek: yerel ağda 6466 portu açık cihazları tara
             new Thread(new Runnable() { public void run() {
                 try {
-                    String prefix = null;
-                    for (NetworkInterface ni : Collections.list(NetworkInterface.getNetworkInterfaces())) {
-                        if (!ni.isUp() || ni.isLoopback()) continue;
-                        for (InetAddress a : Collections.list(ni.getInetAddresses())) {
-                            if (a instanceof Inet4Address && a.isSiteLocalAddress()) {
-                                String ip = a.getHostAddress();
-                                if (prefix == null || ni.getName().startsWith("wlan")) prefix = ip.substring(0, ip.lastIndexOf('.'));
-                            }
-                        }
-                    }
+                    String prefix = localPrefix();
                     if (prefix != null) {
                         List<String> l = AtvCore.scanSubnet(prefix, 3000);
                         for (String h : l) if (seen.add(h)) {
@@ -210,6 +252,7 @@ public class MainActivity extends BridgeActivity {
 ''' % (BG, BG)
 open(glob.glob(base + '/java/com/tvkumanda/lg/MainActivity.java')[0], 'w', encoding='utf-8').write(act)
 shutil.copy('java/AtvCore.java', base + '/java/com/tvkumanda/lg/AtvCore.java')
+shutil.copy('java/TvWs.java', base + '/java/com/tvkumanda/lg/TvWs.java')
 
 for d in glob.glob('icons/mipmap-*'):
     dst = base + '/res/' + os.path.basename(d)
