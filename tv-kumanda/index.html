@@ -90,7 +90,6 @@ body.tvp .tabs{display:none}
 .tp-num{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
 .tp-num button{height:48px;font-size:20px}
 .tp-num small{font-size:10px;color:var(--mut);margin-left:3px}
-#atvCode{font-size:28px;text-align:center;letter-spacing:.3em;text-transform:uppercase;font-family:ui-monospace,monospace}
 </style>
 </head>
 <body>
@@ -226,7 +225,7 @@ body.tvp .tabs{display:none}
     <button data-atv="8">1</button><button data-atv="9">2<small>abc</small></button><button data-atv="10">3<small>def</small></button>
     <button data-atv="11">4<small>ghi</small></button><button data-atv="12">5<small>jkl</small></button><button data-atv="13">6<small>mno</small></button>
     <button data-atv="14">7<small>pqrs</small></button><button data-atv="15">8<small>tuv</small></button><button data-atv="16">9<small>wxyz</small></button>
-    <button data-atv="26" style="font-size:12px">kutu ⏻</button><button data-atv="7">0</button><button id="atvConnBtn" style="font-size:12px">bağlan</button>
+    <button data-atv="26" style="font-size:12px">kutu ⏻</button><button data-atv="7">0</button><button id="atvConnBtn" style="font-size:12px">kod seti</button>
   </div>
 </section>
 </main>
@@ -290,27 +289,15 @@ body.tvp .tabs{display:none}
   <button class="btn" data-close="ovSet" style="background:transparent;color:var(--mut)">Kapat</button>
 </div></div>
 
-<!-- TV+ BAĞLANTI -->
-<div class="ov hidden" id="ovAtv"><div class="sheet">
-  <h2>TV+ kutusuna bağlan</h2>
-  <p>Telefon ve TV+ kutusu aynı Wi‑Fi'da olmalı. Kutu ağda “Connect TV” adıyla görünür.</p>
-  <button class="btn pri" id="atvScan">Ağda kutuyu bul</button>
-  <p id="atvScanTxt" class="hidden" style="margin:8px 0 0"></p>
-  <div class="list" id="atvList"></div>
-  <h3>Elle gir</h3>
-  <input id="atvIp" placeholder="örn. 192.168.1.40" inputmode="decimal">
-  <button class="btn" id="atvIpGo">Bağlan</button>
-  <button class="btn" data-close="ovAtv" style="background:transparent;color:var(--mut)">Kapat</button>
-</div></div>
-<div class="ov hidden" id="ovAtvCode"><div class="sheet" style="text-align:center">
-  <div style="font-size:42px">🔑</div>
-  <h2>TV'deki kodu yaz</h2>
-  <p>TV ekranında 6 karakterli bir kod çıktı (rakamlar ve A–F harfleri). Aynen buraya yaz.</p>
-  <input id="atvCode" maxlength="6" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false">
-  <button class="btn pri" id="atvCodeGo">Eşleştir</button>
-  <button class="btn" id="atvCodeCancel" style="background:transparent;color:var(--mut)">Vazgeç</button>
+<!-- TV+ KIZILÖTESİ KOD SETİ -->
+<div class="ov hidden" id="ovBoxIr"><div class="sheet">
+  <h2>TV+ kızılötesi kod seti</h2>
+  <p>Telefonu kutuya doğrult ve her setin tuşlarını dene. Kutu hangisine tepki verirse <b>Bunu kullan</b>'a bas.</p>
+  <div id="boxIrList"></div>
+  <button class="btn" data-close="ovBoxIr" style="background:transparent;color:var(--mut)">Kapat</button>
 </div></div>
 
+ 
 <div id="toast"></div>
 
 <script>
@@ -481,6 +468,50 @@ function ir(name){
   try{ window.TvIr.transmit(38000, necPattern(c)); }catch(e){ toast("Kızılötesi gönderilemedi"); }
 }
 function irOnly(){ toast(hasIr()?"Bu özellik sadece Wi‑Fi bağlantısıyla çalışır":"Bu özellik için TV'ye Wi‑Fi ile bağlan"); }
+/* ---------- TV+ kutusu kızılötesi: Sagemcom / Sagem kod aileleri ---------- */
+function irSend(freq, arr){ try{ window.TvIr.transmit(freq, arr.join(",")); }catch(e){ toast("Kızılötesi gönderilemedi"); } }
+var irToggle=0;
+function rev8(b){ var r=0; for(var i=0;i<8;i++){ r=(r<<1)|((b>>i)&1); } return r; }
+function necBytes(a,b,c,d){ // her bayt en düşük bitten başlayarak (standart NEC)
+  var p=[9000,4500];
+  [a,b,c,d].forEach(function(x){ for(var i=0;i<8;i++){ p.push(560); p.push(((x>>i)&1)?1690:560); } });
+  p.push(560); return p;
+}
+function nokia32(bytes){ // Sagemcom (RCI88): 2 bitlik semboller, 416/277 başlık
+  var p=[416,277], v=0;
+  bytes.forEach(function(b){ for(var i=6;i>=0;i-=2){ p.push(166); p.push([277,444,610,777][(b>>i)&3]); } });
+  p.push(166); return p;
+}
+function rc6mce(oem, pre7, cmd, tog){ // RC6 mod 6, 32 bit (MCE tarzı), 444 µs birim
+  var t=444, lv=[]; // [seviye, süre] ; 1=ışık
+  function add(l,d){ if(lv.length&&lv[lv.length-1][0]===l) lv[lv.length-1][1]+=d; else lv.push([l,d]); }
+  function bit(b,w){ w=w||t; if(b){ add(1,w); add(0,w); } else { add(0,w); add(1,w); } }
+  add(1,6*t); add(0,2*t); bit(1); bit(1); bit(1); bit(0); bit(0,2*t);
+  var bits=[]; for(var i=15;i>=0;i--) bits.push((oem>>i)&1);
+  bits.push(tog&1); for(i=6;i>=0;i--) bits.push((pre7>>i)&1); for(i=7;i>=0;i--) bits.push((cmd>>i)&1);
+  bits.forEach(function(b){ bit(b); });
+  if(lv[lv.length-1][0]===0) lv.pop();
+  return lv.map(function(x){ return x[1]; });
+}
+// Android tuş kodu -> komut (her aile için)
+var DIG={7:0,8:1,9:2,10:3,11:4,12:5,13:6,14:7,15:8,16:9};
+var BOXIR={
+  a:{name:"Sagemcom 1", freq:38000, enc:function(c){ irToggle^=1; return nokia32([0x26,0x70,(irToggle<<7)|0x26,c]); },
+     map:{26:0x0C,3:0xA6,82:0x54,19:0x58,20:0x59,21:0x5A,22:0x5B,23:0x5C,4:0x83,111:0xEE,165:0x0F,166:0x20,167:0x21,
+          183:0x6D,184:0x6E,185:0x6F,186:0x70,85:0x2C,86:0x31,89:0x29,90:0x28,130:0x37}},
+  b:{name:"Sagemcom 2", freq:36000, enc:function(c){ irToggle^=1; return rc6mce(0x8070,0x26,c,irToggle); },
+     map:{26:0x0C,3:0xA2,82:0x54,19:0x58,20:0x59,21:0x5A,22:0x5B,23:0x5C,4:0x83,111:0x83,165:0x0F,166:0x1E,167:0x1F,
+          183:0x6D,184:0x6E,185:0x6F,186:0x70}},
+  c:{name:"Sagem 3", freq:38000, enc:function(c){ return necBytes(0x87,0x5E,c,(~c)&0xFF); },
+     map:{26:18,82:30,19:11,20:12,21:27,22:28,23:21,165:36,166:16,167:26,183:22,184:23,185:24,186:25}}
+};
+Object.keys(DIG).forEach(function(k){ ["a","b","c"].forEach(function(f){ BOXIR[f].map[k]=DIG[k]; }); });
+var boxFam=store.get("boxir",null);
+function boxIr(code, fam){
+  var F=BOXIR[fam||boxFam]; if(!F) return false;
+  var c=F.map[code]; if(c==null){ toast("Bu tuş "+F.name+" kod setinde yok"); return true; }
+  irSend(F.freq, F.enc(c)); return true;
+}
 function button(name){ if(useIr()) ir(name); else psend("type:button\nname:"+name+"\n\n"); }
 
 /* ---------- Komutlar ---------- */
@@ -658,7 +689,7 @@ $("scanBtn").onclick=scan;
 $("ipGo").onclick=function(){ var ip=$("ipIn").value.trim(); if(!/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)){ toast("Geçerli bir IP yaz (örn. 192.168.1.35)"); return; } connect(ip,true); };
 $("connClose").onclick=function(){ hide("ovConn"); };
 $("pairCancel").onclick=function(){ hide("ovPair"); wantConn=false; if(ws) ws.close(); };
-$("tvName").onclick=function(){ if(dev==="tvp"){ if(atvState!=="on"){ if(atvHost&&atvState==="off") atvConnect(atvHost); else openAtv(); } return; } if(state!=="on") { if(tv&&tv.ip&&state==="off") connect(tv.ip,true); else openConn(); } };
+$("tvName").onclick=function(){ if(dev==="tvp"){ if(hasIr()) openBoxIr(); return; } if(state!=="on") { if(tv&&tv.ip&&state==="off") connect(tv.ip,true); else openConn(); } };
 $("setBtn").onclick=function(){
   $("setInfo").textContent = tv ? ((tv.name||"LG TV")+" · "+tv.ip+(tv.mac?" · "+tv.mac:"")) : "Henüz bir TV'ye bağlanılmadı.";
   $("vibOn").checked=vib; paintMode();
@@ -672,16 +703,15 @@ $("setConn").onclick=function(){ hide("ovSet"); openConn(); };
 $("setWake").onclick=function(){ hide("ovSet"); wake(); };
 $("setForget").onclick=function(){ hide("ovSet"); wantConn=false; if(ws) ws.close(); tv=null; store.set("tv",null); store.set("ips",[]); setState("off"); $("appGrid").innerHTML=""; openConn(); };
 
-/* ---------- Cihaz seçimi: LG TV / TV+ kutusu ---------- */
-var dev = store.get("dev","lg"), atvHost = store.get("atv",null), atvState="off", atvRetry=null, atvWant=false;
-var hasAtv = !!window.TvAtv;
+/* ---------- Cihaz seçimi: LG TV / TV+ kutusu (kızılötesi) ---------- */
+var dev = store.get("dev","lg");
 function setDev(d){
   dev=d; store.set("dev",d); document.body.classList.toggle("tvp",d==="tvp");
   [].forEach.call(document.querySelectorAll("[data-dev]"),function(b){ b.classList.toggle("act",b.getAttribute("data-dev")===d); });
   if(d==="tvp"){
     [].forEach.call(document.querySelectorAll(".view"),function(v){ v.classList.toggle("act",v.id==="v-tvp"); });
     paintAtv();
-    if(atvState==="off"){ if(atvHost) atvConnect(atvHost); else if(hasAtv) openAtv(); }
+    if(hasIr() && !boxFam) openBoxIr();
   } else {
     var t=document.querySelector("[data-tab].act"); if(t) t.click(); else document.querySelector("[data-tab=remote]").click();
     setState(state);
@@ -689,59 +719,37 @@ function setDev(d){
 }
 function paintAtv(){
   if(dev!=="tvp") return;
-  var d=$("dot"); d.className="dot"+(atvState==="on"?" on":atvState==="wait"?" wait":"");
+  var d=$("dot"); d.className="dot"+(hasIr()&&boxFam?" on":"");
   $("tvName").firstChild.nodeValue="TV+ kutusu";
-  $("tvSub").textContent = !hasAtv ? "Sadece Android uygulamasında çalışır" : atvState==="on" ? "Bağlı · "+atvHost : atvState==="wait" ? "Bağlanıyor…" : atvState==="pair" ? "Eşleştirme bekleniyor" : "Bağlanmak için dokun";
+  $("tvSub").textContent = !hasIr() ? "Bu telefonda kızılötesi verici yok" : boxFam ? "Kızılötesi · "+BOXIR[boxFam].name : "Kızılötesi · kod seti seç";
   $("volBadge").textContent="";
 }
-function atvConnect(h){ if(!hasAtv) return; clearTimeout(atvRetry); atvWant=true; atvHost=h; atvState="wait"; paintAtv(); window.TvAtv.connect(h); }
 function atvKey(code){
-  if(!hasAtv){ toast("TV+ kumandası sadece Android uygulamasında çalışır"); return; }
-  if(atvState!=="on"){ if(atvHost){ toast("Kutuya bağlanılıyor…"); if(atvState==="off") atvConnect(atvHost); } else openAtv(); return; }
-  window.TvAtv.key(code,3);
+  if(!hasIr()){ toast("TV+ kutusu kızılötesiyle çalışır; bu telefonda kızılötesi yok"); return; }
+  if(!boxFam){ openBoxIr(); return; }
+  boxIr(code);
 }
-function openAtv(){ if(atvHost) $("atvIp").value=atvHost; show("ovAtv"); }
-window.atvEvent=function(type,data){
-  if(type==="found"){
-    var o; try{o=JSON.parse(data)}catch(e){return}
-    if(document.querySelector('#atvList [data-h="'+o.host+'"]')) return;
-    var b=document.createElement("button"); b.setAttribute("data-h",o.host);
-    b.innerHTML="<span></span><span style='color:var(--acc)'>Bağlan ›</span>"; b.firstChild.textContent="📦 "+o.name+" · "+o.host;
-    b.onclick=function(){ hide("ovAtv"); atvConnect(o.host); }; $("atvList").appendChild(b);
-    $("atvScanTxt").textContent="Bulunan cihazlar:";
-  } else if(type==="scanDone"){
-    $("atvScan").disabled=false; if(!$("atvList").children.length) $("atvScanTxt").textContent="Kutu bulunamadı. Açık mı? IP'yi elle girmeyi dene.";
-  } else if(type==="needPair"){
-    atvState="pair"; paintAtv(); toast("İlk bağlantı: TV'de eşleştirme kodu çıkacak"); window.TvAtv.pair(data);
-  } else if(type==="pairCode"){
-    hide("ovAtv"); $("atvCode").value=""; show("ovAtvCode"); setTimeout(function(){ try{$("atvCode").focus()}catch(e){} },300);
-  } else if(type==="pairError"){
-    toast(data); if(/başlatılamadı|başarısız/.test(data)){ hide("ovAtvCode"); atvState="off"; paintAtv(); }
-  } else if(type==="paired"){
-    hide("ovAtvCode"); toast("Eşleştirildi ✓"); atvHost=data; store.set("atv",data);
-  } else if(type==="connected"){
-    atvState="on"; atvHost=data; store.set("atv",data); hide("ovAtv"); paintAtv();
-  } else if(type==="unreachable"){
-    atvState="off"; paintAtv(); if(dev==="tvp") toast("Kutuya ulaşılamadı. Açık ve aynı Wi‑Fi'da mı?");
-    if(atvWant && dev==="tvp" && document.visibilityState==="visible") atvRetry=setTimeout(function(){ if(atvState==="off") atvConnect(atvHost); },5000);
-  } else if(type==="disconnected"){
-    atvState="off"; paintAtv();
-    if(atvWant && document.visibilityState==="visible") atvRetry=setTimeout(function(){ if(atvState==="off"&&atvHost) atvConnect(atvHost); },2000);
-  } else if(type==="notConnected"){
-    atvState="off"; paintAtv(); if(atvHost) atvConnect(atvHost);
-  }
-};
 [].forEach.call(document.querySelectorAll("[data-atv]"),function(el){ var c=+el.getAttribute("data-atv"); bindPress(el,function(){ atvKey(c); }); });
 [].forEach.call(document.querySelectorAll("[data-dev]"),function(b){ b.onclick=function(){ buzz(); setDev(b.getAttribute("data-dev")); }; });
-$("atvConnBtn").onclick=function(){ buzz(); openAtv(); };
-$("atvScan").onclick=function(){
-  if(!hasAtv){ toast("Sadece Android uygulamasında çalışır"); return; }
-  $("atvList").innerHTML=""; $("atvScan").disabled=true; $("atvScanTxt").classList.remove("hidden"); $("atvScanTxt").textContent="Aranıyor… (10 sn kadar)"; window.TvAtv.discover();
-};
-$("atvIpGo").onclick=function(){ var ip=$("atvIp").value.trim(); if(!/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)){ toast("Geçerli bir IP yaz"); return; } hide("ovAtv"); atvConnect(ip); };
-$("atvCode").addEventListener("input",function(){ this.value=this.value.toUpperCase().replace(/[^0-9A-F]/g,"").slice(0,6); if(this.value.length===6) $("atvCodeGo").click(); });
-$("atvCodeGo").onclick=function(){ var c=$("atvCode").value; if(c.length!==6){ toast("Kod 6 karakter olmalı"); return; } toast("Eşleştiriliyor…"); window.TvAtv.code(atvHost,c); };
-$("atvCodeCancel").onclick=function(){ hide("ovAtvCode"); atvState="off"; atvWant=false; paintAtv(); };
+$("atvConnBtn").onclick=function(){ buzz(); if(hasIr()) openBoxIr(); else toast("Bu telefonda kızılötesi yok"); };
+function openBoxIr(){
+  var L=$("boxIrList"); L.innerHTML="";
+  ["a","b","c"].forEach(function(f){
+    var F=BOXIR[f], box=document.createElement("div");
+    box.style.cssText="border:1px solid var(--line);border-radius:14px;padding:10px;margin-top:10px"+(boxFam===f?";border-color:var(--acc)":"");
+    box.innerHTML="<div style='font-weight:600;margin-bottom:8px'>"+F.name+(boxFam===f?" ✓":"")+"</div>";
+    var row=document.createElement("div"); row.style.cssText="display:flex;gap:8px";
+    [["Güç",26],["▲",19],["▼",20],["OK",23],["Menü",82]].forEach(function(k){
+      var b=document.createElement("button"); b.textContent=k[0]; b.style.cssText="flex:1;height:42px;font-size:13px";
+      bindPress(b,function(){ boxIr(k[1],f); }); row.appendChild(b);
+    });
+    box.appendChild(row);
+    var use=document.createElement("button"); use.className="btn"; use.textContent="Bunu kullan"; use.style.height="40px";
+    use.onclick=function(){ boxFam=f; store.set("boxir",f); hide("ovBoxIr"); toast(F.name+" seçildi"); paintAtv(); };
+    box.appendChild(use); L.appendChild(box);
+  });
+  show("ovBoxIr");
+}
 
 /* Android geri tuşu: açık pencereyi kapat, yoksa çık */
 window.tvkBack=function(){
@@ -753,7 +761,6 @@ window.tvkBack=function(){
 /* Capacitor (Android) geri tuşu */
 (function(){ var C=window.Capacitor; if(C&&C.Plugins&&C.Plugins.App){ C.Plugins.App.addListener("backButton",function(){ if(!window.tvkBack()) C.Plugins.App.exitApp(); }); } })();
 document.addEventListener("visibilitychange",function(){
-  if(document.visibilityState==="visible" && hasAtv && atvHost && atvWant && atvState==="off") atvConnect(atvHost);
   if(document.visibilityState==="visible" && tv && tv.ip && (!ws || ws.readyState>1)) connect(tv.ip,false);
 });
 

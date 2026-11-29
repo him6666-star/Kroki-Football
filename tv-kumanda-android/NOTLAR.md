@@ -13,13 +13,16 @@ LG webOS TV'ler (ör. 49UF8507, webOS 2.0) için Wi‑Fi kumanda. TV'ye `ws://TV
 - Paket adı `com.tvkumanda.lg`, test imzası `tv-kumanda-debug.keystore` (şifre android).
 - Eşleştirme manifesti `lgtv2` (MIT) paketinin `pairing.json`'ından.
 
-## TV+ kutusu (Sagemcom DIW362 UHD, Android TV)
-- Wi‑Fi ile Android TV kumanda protokolü v2: 6467 eşleştirme (TV'de 6 haneli onaltılık kod), 6466 kumanda. Kod: `java/AtvCore.java` (derlemede pakete kopyalanır), JS köprüsü `TvAtv` (MainActivity, patch_android.py içinde).
-- İstemci sertifikası ilk açılışta üretilir (RSA 2048, elle DER), uygulama dosyalarında saklanır; uygulama silinirse yeniden eşleştirme gerekir.
-- Bulma: mDNS `_androidtvremote2._tcp` + yerel /24 ağda 6466 portu taraması. Kutu ağda "Connect TV" adıyla görünüyor.
-- Mesajlar androidtvremote2 (Python) kütüphanesinin protobuf tanımlarıyla bayt bayt karşılaştırıldı.
-- Ekran gerçek TV+ kumandasının düzeninde. Kaynak, tv⏻, ses ve sessiz tuşları LG TV'ye gider (Wi‑Fi ya da kızılötesi); diğer tuşlar kutuya (Android tuş kodları: TV+=HOME 3, menü 82, geri 4, bilgi 165, çıkış 111, R 130, pr 166/167, renkli 183-186, kutu ⏻ 26).
+## TV+ kutusu (Sagemcom DIW362 UHD)
+- Wi‑Fi kumandası (Android TV protokolü) kaldırıldı: kutu bu evde telefonun ağından görünmüyor. TV+ yalnızca kızılötesi.
 
 ## LG bağlantısı (yerel WebSocket)
 - WebView'in WebSocket'i yerine `java/TvWs.java` (JS köprüsü `TvWs`): önce ws://IP:3000, açılmazsa wss://IP:3001 (TV'nin öz imzalı sertifikası kabul edilir). Çalışan port `tv.port` olarak saklanır.
 - Arama telefonun gerçek alt ağında 3000/3001 portu açık cihazları tarar. Bağlanamayınca "Bağlantı kontrolü" kutusu port durumlarını gösterir (open/closed/timeout).
+
+## TV+ kızılötesi (Sagemcom kod aileleri)
+- Wi‑Fi bağlı değilken TV+ ekranındaki tuşlar kızılötesiyle gider; "kod seti" tuşu 3 aileyi denetir, seçilen `tvk_boxir` olarak saklanır.
+- Sagemcom 1: Nokia32 tarzı (RCI88), 38 kHz, baytlar 26 70 (T<<7|26) komut. Kaynak: Pierogi keysets/sagemcom.cpp (SagemcomSTB2) + Flipper-IRDB RCI88 ham sinyalleriyle doğrulandı (Güç, OK).
+- Sagemcom 2: RC6 mod 6, 32 bit (MCE tarzı), 36 kHz, OEM 0x8070, 0x26, komut. Kaynak: Pierogi SagemcomSTB1.
+- Sagem 3: NEC, adres 0x87/0x5E. Kaynak: probonopd/irdb Sagem.
+- Ses/sessiz/kaynak/tv⏻ her zaman LG'ye gider.
