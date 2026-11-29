@@ -26,3 +26,4 @@ LG webOS TV'ler (ör. 49UF8507, webOS 2.0) için Wi‑Fi kumanda. TV'ye `ws://TV
 - Sagemcom 2: RC6 mod 6, 32 bit (MCE tarzı), 36 kHz, OEM 0x8070, 0x26, komut. Kaynak: Pierogi SagemcomSTB1.
 - Sagem 3: NEC, adres 0x87/0x5E. Kaynak: probonopd/irdb Sagem.
 - Ses/sessiz/kaynak/tv⏻ her zaman LG'ye gider.
+- **Kod avı** (kod seti penceresi › "Kod avı: deneyerek bul"): 1) NEC (256 adres) → RC5 (32) → RC6 mod 0 (256) → Samsung (256) taranır; her adrese 26 örnek komut (RC5'te 64'ün hepsi) gönderilir, kullanıcı "Tepki verdi!"ye basınca son 12 sn'deki gruplar tek tek doğrulanır. 2) Bulunan adreste komutlar 1,3 sn arayla tek tek gönderilir; tepki verince son 3 komut tekrar denenip tuşa eşlenir. Sonuç `tvk_boxcustom` ("Bulunan kodlar") olarak kaydedilir. İlerleme `tvk_hunt`'ta, kaldığı yerden devam eder.

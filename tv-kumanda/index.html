@@ -294,7 +294,23 @@ body.tvp .tabs{display:none}
   <h2>TV+ kızılötesi kod seti</h2>
   <p>Telefonu kutuya doğrult ve her setin tuşlarını dene. Kutu hangisine tepki verirse <b>Bunu kullan</b>'a bas.</p>
   <div id="boxIrList"></div>
+  <button class="btn pri" id="huntOpen">🔎 Kod avı: deneyerek bul</button>
   <button class="btn" data-close="ovBoxIr" style="background:transparent;color:var(--mut)">Kapat</button>
+</div></div>
+
+<!-- KOD AVI -->
+<div class="ov hidden" id="ovHunt"><div class="sheet" style="max-height:94vh">
+  <h2 id="hTitle">Kod avı</h2>
+  <p id="hInfo"></p>
+  <div class="prog"><i id="hBar"></i></div>
+  <p id="hStat" style="font-size:13px;margin:4px 0 10px"></p>
+  <button id="hReact" class="btn pri hidden" style="height:84px;font-size:22px">Tepki verdi!</button>
+  <div id="hBox"></div>
+  <div style="display:flex;gap:8px">
+    <button class="btn" id="hStart" style="flex:1">Başlat</button>
+    <button class="btn" id="hPause" style="flex:1">Durdur</button>
+  </div>
+  <button class="btn" id="hClose" style="background:transparent;color:var(--mut)">Kapat</button>
 </div></div>
 
  
@@ -734,7 +750,7 @@ function atvKey(code){
 $("atvConnBtn").onclick=function(){ buzz(); if(hasIr()) openBoxIr(); else toast("Bu telefonda kızılötesi yok"); };
 function openBoxIr(){
   var L=$("boxIrList"); L.innerHTML="";
-  ["a","b","c"].forEach(function(f){
+  (BOXIR.x?["x","a","b","c"]:["a","b","c"]).forEach(function(f){
     var F=BOXIR[f], box=document.createElement("div");
     box.style.cssText="border:1px solid var(--line);border-radius:14px;padding:10px;margin-top:10px"+(boxFam===f?";border-color:var(--acc)":"");
     box.innerHTML="<div style='font-weight:600;margin-bottom:8px'>"+F.name+(boxFam===f?" ✓":"")+"</div>";
@@ -751,8 +767,148 @@ function openBoxIr(){
   show("ovBoxIr");
 }
 
+
+/* ---------- KOD AVI: kutunun kızılötesi kodunu deneyerek bulma ---------- */
+function lvToPattern(lv){ // [[seviye,süre]] -> desen (ışıkla başlar, ışıkla biter)
+  var m=[]; lv.forEach(function(x){ if(m.length&&m[m.length-1][0]===x[0]) m[m.length-1][1]+=x[1]; else m.push([x[0],x[1]]); });
+  while(m.length&&m[0][0]===0) m.shift(); while(m.length&&m[m.length-1][0]===0) m.pop();
+  return m.map(function(x){ return x[1]; });
+}
+function rc5(a,c,t){ // 14 bit, 889 µs, 1 = boşluk+ışık
+  var h=889, lv=[], bits=[1,1,t&1]; for(var i=4;i>=0;i--) bits.push((a>>i)&1); for(i=5;i>=0;i--) bits.push((c>>i)&1);
+  bits.forEach(function(b){ if(b){ lv.push([0,h]); lv.push([1,h]); } else { lv.push([1,h]); lv.push([0,h]); } });
+  return lvToPattern(lv);
+}
+function rc6m0(a,c,t){ // RC6 mod 0: 8 bit adres + 8 bit komut
+  var u=444, lv=[[1,6*u],[0,2*u]];
+  function bit(b,w){ w=w||u; if(b){ lv.push([1,w]); lv.push([0,w]); } else { lv.push([0,w]); lv.push([1,w]); } }
+  bit(1); bit(0); bit(0); bit(0); bit(t&1,2*u);
+  for(var i=7;i>=0;i--) bit((a>>i)&1); for(i=7;i>=0;i--) bit((c>>i)&1);
+  return lvToPattern(lv);
+}
+function sam32(a,c){ var p=[4500,4500]; [a,a,c,(~c)&255].forEach(function(x){ for(var i=0;i<8;i++){ p.push(560); p.push(((x>>i)&1)?1690:560); } }); p.push(560); return p; }
+var HP=[ // tarama sırası: en olasıdan
+  {id:"nec", name:"NEC",     n:256, cmds:256, freq:38000, gap:115, f:function(a,c){ return necBytes(a,(~a)&255,c,(~c)&255); }},
+  {id:"rc5", name:"RC5",     n:32,  cmds:64,  freq:36000, gap:120, f:function(a,c,t){ return rc5(a,c,t); }, all:true},
+  {id:"rc6", name:"RC6",     n:256, cmds:256, freq:36000, gap:110, f:function(a,c,t){ return rc6m0(a,c,t); }},
+  {id:"sam", name:"Samsung", n:256, cmds:256, freq:38000, gap:115, f:function(a,c){ return sam32(a,c); }}
+];
+var HSAMPLE=[0,1,2,3,4,5,8,10,12,15,16,17,20,24,28,32,40,48,64,72,80,88,96,128,160,192];
+var HGROUPS=[]; HP.forEach(function(P,pi){ for(var a=0;a<P.n;a++) HGROUPS.push([pi,a]); });
+function hFrame(pi,a,c){ var P=HP[pi]; irToggle^=1; irSend(P.freq, P.f(a,c,irToggle)); }
+var hunt=store.get("hunt",{phase:"scan",g:0}), hTimer=null, hRun=false, hLog=[], hQueue=[];
+function hSave(){ store.set("hunt",hunt); }
+function hStop(){ hRun=false; clearTimeout(hTimer); hTimer=null; hQueue=[]; $("hReact").classList.add("hidden"); hPaint(); }
+function hPump(){ // kuyruktaki kareleri sırayla gönder
+  if(!hRun) return;
+  if(!hQueue.length){ hNext(); if(!hRun||!hQueue.length) return; }
+  var q=hQueue.shift(); if(q.mark) hLog.push({t:Date.now(),v:q.mark});
+  hFrame(q.pi,q.a,q.c); hTimer=setTimeout(hPump,q.gap);
+}
+function hNext(){
+  if(hunt.phase==="scan"){
+    if(hunt.g>=HGROUPS.length){ hStop(); $("hStat").textContent="Tarama bitti, tepki bulunamadı. Kutu bu 4 sinyal türünden birini kullanmıyor olabilir."; return; }
+    var G=HGROUPS[hunt.g], P=HP[G[0]], list=P.all?null:HSAMPLE;
+    var cs=list||Array.from({length:P.cmds},function(_,i){return i;});
+    cs.forEach(function(c,i){ hQueue.push({pi:G[0],a:G[1],c:c,gap:P.gap,mark:i===0?hunt.g:null}); });
+    hunt.g++; hSave(); hPaint();
+  } else if(hunt.phase==="keys"){
+    var P2=HP[hunt.pi];
+    if(hunt.c>=P2.cmds){ hStop(); $("hStat").textContent="Tüm komutlar denendi. Bulunan tuşlar kaydedildi."; hFinish(); return; }
+    hQueue.push({pi:hunt.pi,a:hunt.a,c:hunt.c,gap:1300,mark:hunt.c}); hunt.c++; hSave(); hPaint();
+  }
+}
+function hPaint(){
+  var box=$("hBox");
+  if(hunt.phase==="scan"){
+    $("hTitle").textContent="Kod avı · 1. adım: sinyal türünü bul";
+    $("hInfo").innerHTML="TV+ kutusunun <b>ana menüsünü</b> kendi kumandasıyla aç (tuşlara basılınca ekranda bir şey değişsin). Telefonu kutuya doğrult, <b>Başlat</b>'a bas ve ekranı izle. Menü oynarsa, kanal değişirse ya da kutu kapanırsa hemen <b>Tepki verdi!</b>'ye bas.";
+    var G=HGROUPS[Math.min(hunt.g,HGROUPS.length-1)], P=HP[G[0]];
+    $("hStat").textContent="Grup "+hunt.g+" / "+HGROUPS.length+" · "+P.name+" adres "+G[1]+" · kalan ~"+Math.ceil((HGROUPS.length-hunt.g)*2.8/60)+" dk";
+    $("hBar").style.width=(100*hunt.g/HGROUPS.length)+"%";
+  } else if(hunt.phase==="verify"){
+    $("hTitle").textContent="Kod avı · doğrulama";
+    $("hBar").style.width="100%";
+  } else if(hunt.phase==="keys"){
+    var P3=HP[hunt.pi], n=Object.keys(hunt.map||{}).length;
+    $("hTitle").textContent="Kod avı · 2. adım: tuşları eşle";
+    $("hInfo").innerHTML="Bulundu: <b>"+P3.name+" adres "+hunt.a+"</b>. Şimdi komutları tek tek gönderiyorum. Kutu her tepki verdiğinde <b>Tepki verdi!</b>'ye bas ve ne olduğunu seç. Menü açık olsun.";
+    $("hStat").textContent="Komut "+hunt.c+" / "+P3.cmds+" · eşlenen tuş: "+n;
+    $("hBar").style.width=(100*hunt.c/P3.cmds)+"%";
+  }
+  $("hStart").textContent = hunt.phase==="keys" ? (hunt.c?"Devam et":"Başlat") : (hunt.g?"Devam et":"Başlat");
+  $("hStart").classList.toggle("hidden",hRun||hunt.phase==="verify"); $("hPause").classList.toggle("hidden",!hRun);
+  if(hRun) box.innerHTML="";
+}
+function hStart(){ if(!hasIr()){ toast("Bu telefonda kızılötesi yok"); return; } hRun=true; hLog=[]; $("hReact").classList.remove("hidden"); $("hBox").innerHTML=""; hPaint(); hPump(); }
+function hBtn(t,fn,style){ var b=document.createElement("button"); b.className="btn"; b.textContent=t; if(style) b.style.cssText=style; b.onclick=fn; return b; }
+function hReact(){
+  buzz(); var now=Date.now(); hStop();
+  if(hunt.phase==="scan"){
+    var cand=[]; hLog.filter(function(x){ return now-x.t<12000; }).reverse().forEach(function(x){ if(cand.indexOf(x.v)<0) cand.push(x.v); });
+    if(!cand.length&&hunt.g>0) cand=[hunt.g-1];
+    hunt.phase="verify"; hunt.cand=cand; hunt.ci=0; hSave(); hVerify();
+  } else if(hunt.phase==="keys"){
+    var recent=hLog.filter(function(x){ return now-x.t<4000; }).map(function(x){ return x.v; }).reverse();
+    if(!recent.length) recent=[hunt.c-1];
+    hAssign(recent.slice(0,3));
+  }
+}
+function hVerify(){
+  hPaint(); var box=$("hBox"); box.innerHTML="";
+  if(hunt.ci>=hunt.cand.length){ $("hInfo").textContent="Bu gruplar tepki vermedi; taramaya kaldığı yerden devam ediyorum."; hunt.phase="scan"; hSave(); box.appendChild(hBtn("Taramaya devam",function(){ hStart(); },"background:var(--acc);color:#fff")); return; }
+  var gi=hunt.cand[hunt.ci], G=HGROUPS[gi], P=HP[G[0]];
+  $("hInfo").innerHTML="Aday "+(hunt.ci+1)+"/"+hunt.cand.length+": <b>"+P.name+" adres "+G[1]+"</b>. <b>Gönder</b>'e bas ve ekranı izle. Kutu yine tepki verdi mi?";
+  $("hStat").textContent="";
+  box.appendChild(hBtn("Gönder",function(){ var cs=P.all?Array.from({length:P.cmds},function(_,i){return i;}):HSAMPLE; var i=0;
+    (function go(){ if(i<cs.length){ hFrame(G[0],G[1],cs[i++]); setTimeout(go,P.gap); } })(); }));
+  var row=document.createElement("div"); row.style.cssText="display:flex;gap:8px";
+  row.appendChild(hBtn("Evet, tepki verdi",function(){ hunt.phase="keys"; hunt.pi=G[0]; hunt.a=G[1]; hunt.c=0; hunt.map={}; hSave(); $("hBox").innerHTML=""; hPaint(); toast("Sinyal türü bulundu!"); },"flex:1;background:var(--ok);color:#fff"));
+  row.appendChild(hBtn("Hayır",function(){ hunt.ci++; hSave(); hVerify(); },"flex:1"));
+  box.appendChild(row);
+}
+var HKEYS=[["Güç",26],["TV+",3],["menü",82],["▲",19],["▼",20],["◀",21],["▶",22],["OK",23],["geri",4],["bilgi",165],["çıkış",111],
+  ["pr +",166],["pr −",167],["kırmızı",183],["yeşil",184],["sarı",185],["mavi",186],["⏯",85],["⏹",86],["⏪",89],["⏩",90],["⏮",88],["⏭",87],["R",130],
+  ["0",7],["1",8],["2",9],["3",10],["4",11],["5",12],["6",13],["7",14],["8",15],["9",16]];
+function hAssign(cs){
+  var box=$("hBox"); box.innerHTML=""; var P=HP[hunt.pi], sel=cs[0];
+  $("hInfo").innerHTML="Tepki son gönderilen komutlardan birine ait. Her birini <b>Tekrar gönder</b> ile dene, tepkiyi veren komutu seç, sonra hangi tuş olduğunu işaretle.";
+  var row=document.createElement("div"); row.style.cssText="display:flex;gap:8px;flex-wrap:wrap";
+  cs.forEach(function(c){
+    var b=hBtn("Komut "+c+" · tekrar gönder",function(){ sel=c; hFrame(hunt.pi,hunt.a,c); [].forEach.call(row.children,function(x){ x.style.outline=""; }); b.style.outline="2px solid var(--acc)"; },"flex:1;min-width:45%;font-size:13px");
+    if(c===sel) b.style.outline="2px solid var(--acc)"; row.appendChild(b);
+  });
+  box.appendChild(row);
+  var p=document.createElement("p"); p.textContent="Bu komut hangi tuş?"; p.style.margin="12px 0 4px"; box.appendChild(p);
+  var g=document.createElement("div"); g.style.cssText="display:grid;grid-template-columns:repeat(5,1fr);gap:6px";
+  HKEYS.forEach(function(k){
+    var used=hunt.map&&hunt.map[k[1]]!=null;
+    var b=document.createElement("button"); b.textContent=k[0]+(used?" ✓":""); b.style.cssText="height:40px;font-size:13px"+(used?";background:#1f3d2a":"");
+    b.onclick=function(){ hunt.map[k[1]]=sel; hSave(); toast(k[0]+" = komut "+sel); hFinish(true); box.innerHTML=""; hStart(); };
+    g.appendChild(b);
+  });
+  box.appendChild(g);
+  box.appendChild(hBtn("Önemsiz / tuş değil, devam et",function(){ box.innerHTML=""; hStart(); }));
+  box.appendChild(hBtn("Bitir ve kaydet",function(){ hFinish(); hide("ovHunt"); toast("Bulunan kodlar kaydedildi"); },"background:var(--acc);color:#fff"));
+}
+function hFinish(silent){ // bulunan kodları "Bulunan kodlar" seti olarak kaydet ve seç
+  if(!hunt.map||!Object.keys(hunt.map).length) return;
+  store.set("boxcustom",{pi:hunt.pi,a:hunt.a,map:hunt.map}); loadCustom(); boxFam="x"; store.set("boxir","x"); paintAtv();
+}
+function loadCustom(){
+  var c=store.get("boxcustom",null); if(!c) return;
+  var P=HP[c.pi];
+  BOXIR.x={name:"Bulunan kodlar ("+P.name+")", freq:P.freq, enc:function(cmd){ irToggle^=1; return P.f(c.a,cmd,irToggle); }, map:c.map};
+}
+loadCustom();
+$("huntOpen").onclick=function(){ hide("ovBoxIr"); if(hunt.phase==="verify") hVerify(); else hPaint(); show("ovHunt"); };
+$("hStart").onclick=hStart; $("hPause").onclick=function(){ hStop(); };
+$("hReact").addEventListener("pointerdown",function(e){ e.preventDefault(); hReact(); });
+$("hClose").onclick=function(){ hStop(); hide("ovHunt"); };
+
 /* Android geri tuşu: açık pencereyi kapat, yoksa çık */
 window.tvkBack=function(){
+  if(!$("ovHunt").classList.contains("hidden")){ hStop(); }
   var o=[].slice.call(document.querySelectorAll(".ov:not(.hidden)"));
   if(o.length){ o[o.length-1].classList.add("hidden"); return true; }
   var t=document.querySelector("[data-tab].act"); if(t&&t.getAttribute("data-tab")!=="remote"){ document.querySelector("[data-tab=remote]").click(); return true; }
