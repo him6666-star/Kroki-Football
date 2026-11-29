@@ -9,12 +9,14 @@ m = open(p, encoding='utf-8').read()
 if 'screenOrientation' not in m:
     m = m.replace('android:name=".MainActivity"', 'android:name=".MainActivity"\n            android:screenOrientation="portrait"', 1)
 perms = ['android.permission.VIBRATE', 'android.permission.ACCESS_NETWORK_STATE',
-         'android.permission.ACCESS_WIFI_STATE', 'android.permission.CHANGE_WIFI_MULTICAST_STATE', 'android.permission.TRANSMIT_IR']
+         'android.permission.ACCESS_WIFI_STATE', 'android.permission.CHANGE_WIFI_MULTICAST_STATE', 'android.permission.TRANSMIT_IR', 'android.permission.CAMERA']
 for pr in perms:
     if pr not in m:
         m = m.replace('<application', '<uses-permission android:name="%s" />\n    <application' % pr, 1)
 if 'android.hardware.screen.portrait' not in m:
     m = m.replace('<application', '<uses-feature android:name="android.hardware.screen.portrait" android:required="false" />\n    <application', 1)
+if 'android.hardware.camera' not in m:
+    m = m.replace('<application', '<uses-feature android:name="android.hardware.camera" android:required="false" />\n    <application', 1)
 if 'android.hardware.consumerir' not in m:
     m = m.replace('<application', '<uses-feature android:name="android.hardware.consumerir" android:required="false" />\n    <application', 1)
 if 'usesCleartextTraffic' not in m:
@@ -113,16 +115,20 @@ public class MainActivity extends BridgeActivity {
             ConsumerIrManager m = ir();
             return m != null && m.hasIrEmitter();
         }
+        private final java.util.concurrent.ExecutorService irq = java.util.concurrent.Executors.newSingleThreadExecutor();
         @JavascriptInterface
-        public void transmit(int freq, String csv) {
-            try {
-                ConsumerIrManager m = ir();
-                if (m == null || !m.hasIrEmitter()) return;
-                String[] a = csv.split(",");
-                int[] pat = new int[a.length];
-                for (int i = 0; i < a.length; i++) pat[i] = Integer.parseInt(a[i].trim());
-                m.transmit(freq, pat);
-            } catch (Exception e) { }
+        public void transmit(final int freq, final String csv) {
+            // sırayla ama arka planda gönder: sayfa (kamera izleme) takılmasın
+            irq.execute(new Runnable() { public void run() {
+                try {
+                    ConsumerIrManager m = ir();
+                    if (m == null || !m.hasIrEmitter()) return;
+                    String[] a = csv.split(",");
+                    int[] pat = new int[a.length];
+                    for (int i = 0; i < a.length; i++) pat[i] = Integer.parseInt(a[i].trim());
+                    m.transmit(freq, pat);
+                } catch (Exception e) { }
+            }});
         }
     }
 

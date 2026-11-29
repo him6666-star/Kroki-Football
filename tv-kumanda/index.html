@@ -294,8 +294,30 @@ body.tvp .tabs{display:none}
   <h2>TV+ kızılötesi kod seti</h2>
   <p>Telefonu kutuya doğrult ve her setin tuşlarını dene. Kutu hangisine tepki verirse <b>Bunu kullan</b>'a bas.</p>
   <div id="boxIrList"></div>
-  <button class="btn pri" id="huntOpen">🔎 Kod avı: deneyerek bul</button>
+  <button class="btn pri" id="camOpen">📷 Kamerayla otomatik bul</button>
+  <button class="btn" id="huntOpen">🔎 Elle kod avı (kamerasız)</button>
   <button class="btn" data-close="ovBoxIr" style="background:transparent;color:var(--mut)">Kapat</button>
+</div></div>
+
+<!-- KAMERAYLA OTOMATİK KOD AVI -->
+<div class="ov hidden" id="ovCam"><div class="sheet" style="max-height:96vh">
+  <h2 id="cTitle">Kamerayla otomatik bul</h2>
+  <p id="cInfo" style="font-size:13px"></p>
+  <div id="cWrap" style="position:relative;border-radius:14px;overflow:hidden;background:#000;aspect-ratio:4/3">
+    <video id="cVid" playsinline muted style="width:100%;height:100%;object-fit:fill;display:block"></video>
+    <div id="cRing" class="hidden" style="position:absolute;width:34px;height:34px;margin:-17px 0 0 -17px;border:2px solid #ff3b6b;border-radius:50%;pointer-events:none"></div>
+    <div id="cLed" style="position:absolute;left:8px;top:8px;background:#000a;border-radius:10px;padding:4px 8px;font-size:12px">Kamera kapalı</div>
+  </div>
+  <div class="prog"><i id="cBar"></i></div>
+  <p id="cStat" style="font-size:13px;margin:4px 0 8px"></p>
+  <div id="cBox"></div>
+  <div id="cBtns" style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+    <button class="btn" id="cCam" style="margin:0">Kamerayı aç</button>
+    <button class="btn" id="cReach" style="margin:0">Erişim testi</button>
+    <button class="btn pri" id="cGo" style="margin:0;grid-column:1/3">Otomatik aramayı başlat</button>
+    <button class="btn hidden" id="cStop" style="margin:0;grid-column:1/3">Durdur</button>
+  </div>
+  <button class="btn" id="cClose" style="background:transparent;color:var(--mut)">Kapat</button>
 </div></div>
 
 <!-- KOD AVI -->
@@ -906,9 +928,170 @@ $("hStart").onclick=hStart; $("hPause").onclick=function(){ hStop(); };
 $("hReact").addEventListener("pointerdown",function(e){ e.preventDefault(); hReact(); });
 $("hClose").onclick=function(){ hStop(); hide("ovHunt"); };
 
+/* ---------- KAMERAYLA OTOMATİK KOD AVI ----------
+   Kutunun yeşil ışığı sürekli yanar; tanıdığı bir kızılötesi sinyal gelince ~0,1 sn söner.
+   Kamera ışığı izler, sönme anını gönderilen kodla eşleştirir. */
+var cam={stream:null,roi:null,base:0,val:0,inBlink:false,blinks:[],acc:null,accN:0,run:false,stop:false,cv:null,cx:null,lat:300};
+var CW=160, CH=120;
+function sleep(ms){ return new Promise(function(r){ setTimeout(r,ms); }); }
+function camGreen(d,x,y,r){ var s=0,n=0; for(var j=Math.max(0,y-r);j<=Math.min(CH-1,y+r);j++) for(var i=Math.max(0,x-r);i<=Math.min(CW-1,x+r);i++){ var k=(j*CW+i)*4; s+=d[k+1]-Math.max(d[k],d[k+2]); n++; } return n?s/n:0; }
+function camBright(d,x,y,r){ var s=0,n=0; for(var j=Math.max(0,y-r);j<=Math.min(CH-1,y+r);j++) for(var i=Math.max(0,x-r);i<=Math.min(CW-1,x+r);i++){ s+=d[(j*CW+i)*4+1]; n++; } return n?s/n:0; }
+function camRing(){ var R=$("cRing"); if(!cam.roi){ R.classList.add("hidden"); return; } R.classList.remove("hidden"); R.style.left=(100*cam.roi.x/CW)+"%"; R.style.top=(100*cam.roi.y/CH)+"%"; }
+async function camOpen(){
+  if(cam.stream) return true;
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){ toast("Kamera kullanılamıyor"); return false; }
+  try{
+    cam.stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:"environment"},width:{ideal:640},height:{ideal:480},frameRate:{ideal:30}}});
+  }catch(e){ toast("Kamera izni verilmedi"); return false; }
+  var v=$("cVid"); v.srcObject=cam.stream; try{ await v.play(); }catch(e){}
+  cam.cv=document.createElement("canvas"); cam.cv.width=CW; cam.cv.height=CH; cam.cx=cam.cv.getContext("2d",{willReadFrequently:true});
+  cam.acc=new Float32Array(CW*CH); cam.accN=0; cam.roi=store.get("camroi",null); cam.base=0; camRing();
+  $("cCam").textContent="Kamerayı kapat";
+  var step=function(){
+    if(!cam.stream) return;
+    try{
+      cam.cx.drawImage(v,0,0,CW,CH); var d=cam.cx.getImageData(0,0,CW,CH).data, t=performance.now();
+      if(!cam.roi){ // ışığı kendiliğinden bul: en yeşil nokta
+        for(var i=0;i<CW*CH;i++){ var G=d[i*4+1]; cam.acc[i]+=(G-Math.max(d[i*4],d[i*4+2]))+0.25*G; }
+        if(++cam.accN>=12){ // 3x3 komşulukla en yeşil/parlak nokta
+          var best=0,bi=-1; for(var y=1;y<CH-1;y++) for(var x=1;x<CW-1;x++){ var q=0; for(var dy=-1;dy<=1;dy++) for(var dx=-1;dx<=1;dx++) q+=cam.acc[(y+dy)*CW+x+dx]; if(q>best){ best=q; bi=y*CW+x; } }
+          if(best/(9*cam.accN)>50){ cam.roi={x:bi%CW,y:(bi/CW)|0}; cam.base=0; camRing(); } cam.acc.fill(0); cam.accN=0; }
+        $("cLed").textContent="Işık aranıyor… bulamazsa görüntüde ışığa dokun"; $("cLed").style.color="#ffd77a";
+      } else {
+        var g=camBright(d,cam.roi.x,cam.roi.y,2); cam.val=g; // ışığın parlaklığı (yeşil kanal; doygunlukta da çalışır)
+        if(!cam.base) cam.base=g;
+        if(!cam.inBlink && cam.base>40 && g<cam.base*0.6){ cam.inBlink=true; cam.blinks.push(t); if(cam.blinks.length>400) cam.blinks.shift(); }
+        else if(cam.inBlink && g>cam.base*0.8){ cam.inBlink=false; }
+        if(!cam.inBlink) cam.base=cam.base*0.92+g*0.08;
+        $("cLed").textContent = cam.base<40 ? "Işık görünmüyor, ışığa dokun" : (cam.inBlink?"● sönük":"● yanıyor")+" · sönme: "+cam.blinks.length;
+        $("cLed").style.color = cam.base<40 ? "#ffd77a" : (cam.inBlink?"#888":"#3ddc84");
+      }
+    }catch(e){}
+    if(v.requestVideoFrameCallback) v.requestVideoFrameCallback(step); else requestAnimationFrame(step);
+  };
+  if(v.requestVideoFrameCallback) v.requestVideoFrameCallback(step); else requestAnimationFrame(step);
+  return true;
+}
+function camClose(){ if(cam.stream){ cam.stream.getTracks().forEach(function(t){ t.stop(); }); } cam.stream=null; $("cVid").srcObject=null; $("cCam").textContent="Kamerayı aç"; $("cLed").textContent="Kamera kapalı"; }
+$("cWrap").addEventListener("pointerdown",function(e){ // ışığa dokunarak seç
+  if(!cam.stream) return; var r=this.getBoundingClientRect();
+  cam.roi={x:Math.round((e.clientX-r.left)/r.width*CW), y:Math.round((e.clientY-r.top)/r.height*CH)}; cam.base=0; store.set("camroi",cam.roi); camRing(); buzz();
+});
+function sendAt(pi,a,c){ var t=performance.now(); hFrame(pi,a,c); return t; }
+function blinksIn(t0,t1){ return cam.blinks.filter(function(b){ return b>t0&&b<t1; }); }
+async function confirmFrame(pi,a,c,tries){ // kodu tek başına gönder, ışık söndü mü?
+  var ok=0; for(var k=0;k<(tries||2);k++){ var t=sendAt(pi,a,c); await sleep(750); var b=blinksIn(t+30,t+750); if(b.length){ ok++; cam.lat=cam.lat*0.5+(b[0]-t)*0.5; } else return false; await sleep(150); }
+  return ok>0;
+}
+function cPaint(stat,pct){ if(stat!=null) $("cStat").textContent=stat; if(pct!=null) $("cBar").style.width=pct+"%"; }
+async function camGenericCheck(){ // ışık her sinyalde mi sönüyor? (kutuya ait olmayan rastgele kodlar)
+  var n=0, tests=[[0,0x13,0x55],[0,0xA5,0x2A],[2,0x6C,0x33],[0,0xD2,0x77]];
+  for(var i=0;i<tests.length;i++){ var t=sendAt(tests[i][0],tests[i][1],tests[i][2]); await sleep(700); if(blinksIn(t+30,t+700).length) n++; }
+  return n;
+}
+async function camAuto(){
+  if(cam.run) return;
+  if(!hasIr()){ toast("Bu telefonda kızılötesi yok"); return; }
+  if(!(await camOpen())) return;
+  await sleep(600);
+  if(!cam.roi||cam.base<40){ toast("Önce kamerada yeşil ışığa dokun"); return; }
+  cam.run=true; cam.stop=false; $("cGo").classList.add("hidden"); $("cStop").classList.remove("hidden"); $("cBox").innerHTML="";
+  try{
+    var A=store.get("camhunt",{pass:0,g:0});
+    if(A.found){ await camKeys(A); return; }
+    cPaint("Ön kontrol: ışık her sinyalde mi sönüyor…",2);
+    if((await camGenericCheck())>=3){ cPaint("Işık kutuya ait olmayan sinyallerde de sönüyor; bu yöntemle kod ayırt edilemez. Elle kod avını kullan.",0); return; }
+    var passes=[[0,1,2], HSAMPLE.filter(function(c){ return c>2; })];
+    var log=[], seen=cam.blinks.length;
+    for(;A.pass<passes.length;A.pass++,A.g=0){
+      var L=passes[A.pass];
+      for(;A.g<HGROUPS.length;A.g++){
+        if(cam.stop){ store.set("camhunt",A); cPaint("Durduruldu. Kaldığı yerden devam edebilirsin.",null); return; }
+        var G=HGROUPS[A.g], P=HP[G[0]];
+        var gap=P.id==="rc5"||P.id==="rc6"?75:110;
+        for(var i=0;i<L.length;i++){
+          if(L[i]>=P.cmds) continue;
+          log.push({t:sendAt(G[0],G[1],L[i]),pi:G[0],a:G[1],c:L[i]}); if(log.length>80) log.shift();
+          await sleep(gap);
+          if(cam.blinks.length>seen) break;
+        }
+        if(A.g%8===0){ store.set("camhunt",A); var left=(HGROUPS.length-A.g)*L.length*0.1/60;
+          cPaint((A.pass?"Derin tarama":"Hızlı tarama")+" · "+P.name+" adres "+G[1]+" · kalan ~"+Math.max(1,Math.ceil(left))+" dk", 100*(A.pass*HGROUPS.length+A.g)/(2*HGROUPS.length)); }
+        if(cam.blinks.length>seen){
+          await sleep(600); // sönmeye yol açan kod biraz önce gitti
+          var fresh=cam.blinks.slice(seen), cands=[];
+          fresh.forEach(function(b){ log.forEach(function(x){ if(x.t>b-1400&&x.t<b-30) cands.push({x:x,d:Math.abs(b-cam.lat-x.t)}); }); });
+          cands.sort(function(p,q){ return p.d-q.d; });
+          var tried={};
+          cPaint("Işık söndü! Hangi kod olduğunu doğruluyorum…",null);
+          for(var k=0;k<cands.length&&k<14;k++){
+            var X=cands[k].x, key=X.pi+":"+X.a+":"+X.c; if(tried[key]) continue; tried[key]=1;
+            if(cam.stop) break;
+            if(await confirmFrame(X.pi,X.a,X.c,2)){ A.found={pi:X.pi,a:X.a}; store.set("camhunt",A);
+              toast("Bulundu: "+HP[X.pi].name+" adres "+X.a); await camKeys(A); return; }
+          }
+          seen=cam.blinks.length; cPaint("Yanlış alarm, devam ediyorum…",null);
+        }
+      }
+    }
+    cPaint("Tarama bitti, kutunun tanıdığı bir kod bulunamadı.",100); store.set("camhunt",{pass:0,g:0});
+  } finally { cam.run=false; $("cGo").classList.remove("hidden"); $("cStop").classList.add("hidden"); }
+}
+async function camKeys(A){ // bulunan adreste tüm komutları tara
+  var P=HP[A.found.pi], a=A.found.a;
+  if(!A.valid){
+    var log=[], spacing=Math.max(260, 180);
+    cam.blinks=[];
+    for(var c=0;c<P.cmds;c++){
+      if(cam.stop){ cPaint("Durduruldu.",null); return; }
+      log.push({t:sendAt(A.found.pi,a,c),c:c}); await sleep(spacing);
+      if(c%16===0) cPaint("Komutlar taranıyor · "+P.name+" adres "+a+" · "+c+"/"+P.cmds, 100*c/P.cmds);
+    }
+    await sleep(900);
+    var cand=[]; cam.blinks.forEach(function(b){ var best=null,bd=1e9; log.forEach(function(x){ var d=Math.abs(b-cam.lat-x.t); if(d<bd){ bd=d; best=x.c; } }); if(best!=null){ [best-1,best,best+1].forEach(function(z){ if(z>=0&&z<P.cmds&&cand.indexOf(z)<0) cand.push(z); }); } });
+    cand.sort(function(x,y){ return x-y; });
+    var valid=[];
+    for(var i=0;i<cand.length;i++){ if(cam.stop) return; cPaint("Doğrulanıyor: komut "+cand[i]+" ("+(i+1)+"/"+cand.length+")", 100*i/Math.max(1,cand.length)); if(await confirmFrame(A.found.pi,a,cand[i],1)) valid.push(cand[i]); }
+    A.valid=valid; store.set("camhunt",A);
+  }
+  cPaint("Kutunun tanıdığı "+A.valid.length+" komut bulundu. Şimdi her birinin hangi tuş olduğunu işaretle.",100);
+  camLabel(A);
+}
+function camLabel(A){
+  var P=HP[A.found.pi], box=$("cBox"); box.innerHTML="";
+  hunt.pi=A.found.pi; hunt.a=A.found.a; hunt.map=hunt.map||{}; var saved=store.get("boxcustom",null);
+  if(saved&&saved.pi===A.found.pi&&saved.a===A.found.a) hunt.map=saved.map;
+  $("cInfo").innerHTML="Her komutun <b>Gönder</b> tuşuna bas, TV'de ne olduğuna bak ve listeden hangi tuş olduğunu seç. Bitince <b>Kaydet</b>.";
+  A.valid.forEach(function(c){
+    var row=document.createElement("div"); row.style.cssText="display:flex;gap:8px;align-items:center;margin-top:8px";
+    var lbl=document.createElement("span"); lbl.textContent="Komut "+c; lbl.style.cssText="width:84px;font-size:13px";
+    var b=document.createElement("button"); b.textContent="Gönder"; b.style.cssText="height:40px;padding:0 14px;font-size:13px"; bindPress(b,function(){ hFrame(A.found.pi,A.found.a,c); });
+    var sel=document.createElement("select"); sel.style.cssText="flex:1;height:40px;background:var(--key);color:var(--txt);border:1px solid var(--line);border-radius:10px;font-size:14px";
+    var o0=document.createElement("option"); o0.value=""; o0.textContent="— tuş seç —"; sel.appendChild(o0);
+    HKEYS.forEach(function(k){ var o=document.createElement("option"); o.value=k[1]; o.textContent=k[0]; if(hunt.map[k[1]]===c) o.selected=true; sel.appendChild(o); });
+    sel.onchange=function(){ Object.keys(hunt.map).forEach(function(k){ if(hunt.map[k]===c) delete hunt.map[k]; }); if(sel.value) hunt.map[sel.value]=c; };
+    row.appendChild(lbl); row.appendChild(b); row.appendChild(sel); box.appendChild(row);
+  });
+  box.appendChild(hBtn("Kaydet",function(){ if(!Object.keys(hunt.map).length){ toast("En az bir tuş seç"); return; } hSave(); hFinish(); toast("Kaydedildi: "+Object.keys(hunt.map).length+" tuş"); },"background:var(--acc);color:#fff;margin-top:14px"));
+  box.appendChild(hBtn("Baştan ara",function(){ store.set("camhunt",{pass:0,g:0}); box.innerHTML=""; cPaint("",0); },"background:transparent;color:var(--mut)"));
+}
+function camOpenSheet(){
+  hide("ovBoxIr");
+  $("cInfo").innerHTML="1) Telefonu, <b>arka kamerası kutunun yeşil ışığını görecek</b> şekilde yerleştir (dik durabilir). 2) Kamerayı aç; ışık kırmızı halkayla işaretlenir, işaretlenmezse görüntüde ışığa dokun. 3) <b>Erişim testi</b> ile sinyalin ulaştığını kontrol et: LG'nin sesi bir açılıp kapanmalı. 4) <b>Otomatik aramayı başlat</b>.";
+  var A=store.get("camhunt",null); if(A&&A.valid) camLabel(A);
+  show("ovCam"); camOpen();
+}
+$("camOpen").onclick=camOpenSheet;
+$("cCam").onclick=function(){ if(cam.stream) camClose(); else camOpen(); };
+$("cReach").onclick=async function(){ if(!hasIr()){ toast("Bu telefonda kızılötesi yok"); return; } toast("LG sesi: +1 sonra −1"); ir("VOLUMEUP"); await sleep(1200); ir("VOLUMEDOWN"); };
+$("cGo").onclick=function(){ camAuto(); };
+$("cStop").onclick=function(){ cam.stop=true; };
+$("cClose").onclick=function(){ cam.stop=true; camClose(); hide("ovCam"); };
+
 /* Android geri tuşu: açık pencereyi kapat, yoksa çık */
 window.tvkBack=function(){
   if(!$("ovHunt").classList.contains("hidden")){ hStop(); }
+  if(!$("ovCam").classList.contains("hidden")){ cam.stop=true; camClose(); }
   var o=[].slice.call(document.querySelectorAll(".ov:not(.hidden)"));
   if(o.length){ o[o.length-1].classList.add("hidden"); return true; }
   var t=document.querySelector("[data-tab].act"); if(t&&t.getAttribute("data-tab")!=="remote"){ document.querySelector("[data-tab=remote]").click(); return true; }
