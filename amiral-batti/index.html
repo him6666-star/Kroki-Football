@@ -521,6 +521,57 @@ a.btn{text-decoration:none;display:inline-block}
 .opt.cur{border-color:var(--c);background:color-mix(in srgb,var(--c) 10%,rgba(3,15,30,.6));box-shadow:0 0 0 1px var(--c),0 8px 22px -12px var(--c)}
 .ps-x{display:block;width:100%;margin-top:12px;padding:11px;border-radius:12px;background:transparent;border:1px solid rgba(120,180,255,.2);
   color:#cfe2f5;font:700 14px Rubik,sans-serif;cursor:pointer}.ps-x:hover{background:rgba(255,255,255,.05)}
+/* ===== profil penceresi v2 (amiralbattik düzeni) ===== */
+#profile{padding:12px}
+.pmodal{width:min(96vw,680px);max-height:min(92vh,900px);display:flex;flex-direction:column;border-radius:20px;overflow:hidden;
+  background:linear-gradient(180deg,#0e2440,#081a30);border:1px solid rgba(120,180,255,.28);box-shadow:0 24px 60px -20px rgba(0,0,0,.95);animation:sheetUp .3s cubic-bezier(.2,1.2,.4,1)}
+.pm-h{display:flex;align-items:center;gap:10px;padding:14px 12px 12px 18px;border-bottom:1px solid rgba(120,180,255,.18);flex-shrink:0}
+.pm-h h3{flex:1;margin:0;font:700 clamp(17px,4.6vw,24px) Oswald,Rubik,sans-serif;color:#ffc94a;letter-spacing:.3px;line-height:1.15}
+.pm-x{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;background:transparent;color:#cfe2f5;flex-shrink:0}
+.pm-x:hover{background:rgba(255,255,255,.08)}.pm-x svg{width:20px;height:20px}
+.pm-b{flex:1;overflow-y:auto;padding:14px 16px 16px;overscroll-behavior:contain}
+.pm-f{flex-shrink:0;padding:10px 16px calc(12px + env(safe-area-inset-bottom,0px));border-top:1px solid rgba(120,180,255,.14);background:rgba(6,18,34,.9)}
+.pm-save{width:100%;display:flex;align-items:center;justify-content:center;gap:8px;padding:13px;border-radius:12px;border:0;cursor:pointer;
+  background:linear-gradient(180deg,#ffb52e,#f59e0b);color:#2b1700;font:800 15px Rubik,sans-serif;box-shadow:0 8px 20px -10px rgba(245,158,11,.9)}
+.pm-save svg{width:18px;height:18px}.pm-save:active{transform:scale(.98)}
+.pm-sum{display:flex;align-items:center;gap:12px;padding:10px;border-radius:14px;background:rgba(3,15,30,.55);border:1px solid rgba(120,180,255,.16)}
+.pm-sum .pf-av{width:52px;height:52px;border-radius:50%;border:2px solid rgba(255,201,74,.6)}
+.pm-sum .pf-nm{font-size:15px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;white-space:normal}.pm-sum .pf-nm .rb{font-size:10.5px}
+.pm-sum .xpbar.big{height:6px;margin-top:6px}.pm-sum .mp-xp{font-size:10.5px}
+.pf-st{display:flex;gap:10px;font-size:11px;font-weight:700;color:#9fb6cc;margin-top:3px}.pf-st b{color:#fff}
+.pm-2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media (max-width:420px){.pm-2{grid-template-columns:1fr}}
+.pmodal .pf-lb{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;color:#cfe2f5;margin:14px 0 7px}
+.lbic{width:16px;height:16px}
+.pmodal .pf-in{background:rgba(3,15,30,.7);border:1px solid rgba(120,180,255,.22);border-radius:12px;padding:11px 13px}
+.pmodal .pf-in:focus{border-color:#ffc94a}
+.pmodal .pick4{grid-template-columns:repeat(4,1fr);gap:8px}
+.pmodal .pick{border:1px solid rgba(120,180,255,.18);background:rgba(3,15,30,.55);border-radius:12px;padding:10px 4px 8px;gap:7px;font-size:11.5px;font-weight:600}
+.pmodal .pick.on{border:1px solid #ffc94a;background:rgba(255,201,74,.1);box-shadow:0 0 0 1px #ffc94a}
+.pmodal .pick img.av{width:46px;height:46px;border-radius:50%}
+.pmodal .pick .hullp{height:22px}
+.pmodal .pick4.sea{grid-template-columns:repeat(4,1fr)}
+.pmodal .pick4.sea .pick{padding:0;overflow:hidden;align-items:stretch;text-align:left;gap:0}
+.pmodal .pick4.sea .seap{border-radius:0;aspect-ratio:16/10}
+.pmodal .pick4.sea .sn{padding:7px 8px 8px;display:flex;flex-direction:column;gap:2px}
+.pmodal .pick4.sea .sn b{font-size:12px;font-weight:800;color:#fff}.pmodal .pick4.sea .sn small{font-size:10px;color:#9fb6cc;line-height:1.25}
+.pick .ck{position:absolute;top:6px;right:6px;width:20px;height:20px;border-radius:6px;background:#ffc94a;color:#2b1700;display:grid;place-items:center;font-size:13px;font-weight:900}
+@media (max-width:560px){.pmodal .pick4.sea{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:340px){.pmodal .pick4:not(.sea){grid-template-columns:repeat(2,1fr)}}
+.pm-cloud{margin-top:16px;padding:12px;border-radius:14px;background:rgba(3,15,30,.45);border:1px solid rgba(120,180,255,.14)}
+@media (max-width:480px){#profile{padding:0;align-items:flex-end}.pmodal{width:100vw;max-height:94vh;border-radius:20px 20px 0 0}}
+/* ===== online hızlı mesaj çubuğu ===== */
+.qchat{display:flex;align-items:center;gap:6px;width:min(100%,560px);margin:8px 0 0;overflow-x:auto;scrollbar-width:none;padding:2px 2px 4px;flex-shrink:0}
+.qchat::-webkit-scrollbar{display:none}
+.qchat button{flex-shrink:0;white-space:nowrap;border-radius:999px;padding:8px 12px;font:700 13px Rubik,sans-serif;color:#e8f3ff;cursor:pointer;
+  background:rgba(12,32,58,.92);border:1px solid rgba(120,180,255,.3);transition:transform .1s,background .2s}
+.qchat button:active{transform:scale(.94)}
+.qchat button.em{padding:7px 9px;font-size:17px}
+.qchat button.more{background:linear-gradient(180deg,#4fe0b0,#1aa57a);color:#022a1c;border:0;font-weight:900;box-shadow:0 4px 14px -6px rgba(79,224,176,.9)}
+.qchat.cool button{opacity:.45;pointer-events:none}
+#chatBtn{background:linear-gradient(180deg,#4fe0b0,#1aa57a)!important;color:#022a1c;border:0!important;box-shadow:0 0 0 0 rgba(79,224,176,.7),0 4px 14px -4px rgba(79,224,176,.8)!important}
+#chatBtn.pulse{animation:chatPulse 1.2s ease-out 4}
+@keyframes chatPulse{0%{box-shadow:0 0 0 0 rgba(79,224,176,.75)}100%{box-shadow:0 0 0 14px rgba(79,224,176,0)}}
 </style>
 </head>
 <body>
@@ -581,6 +632,7 @@ a.btn{text-decoration:none;display:inline-block}
       <button class="btn sm red" id="clearBtn">✕ Temizle</button>
       <button class="btn gold" id="startBtn" disabled>⚓ SAVAŞ!</button>
     </div>
+    <div class="qchat" id="qchat" style="display:none"></div>
     <div class="hint" id="hint"></div>
   </section>
 </div>
@@ -656,35 +708,32 @@ a.btn{text-decoration:none;display:inline-block}
 <div id="bubbles"></div>
 
 <div class="overlay" id="profile">
-  <div class="card wide pfcard">
-    <div class="pf-head">
-      <img id="pfAv" class="pf-av" src="av_admiral.jpg" alt="">
-      <div class="pf-hi"><div class="pf-nm" id="pfHeadName"></div><div class="pf-motto" id="pfHeadMotto"></div><div id="pfRank"></div></div>
-      <div class="gold-pill" id="pfGold">🪙 0</div>
+  <div class="pmodal">
+    <div class="pm-h"><h3>Kaptan Profili ve Bulut Senkronizasyonu</h3><button class="pm-x" id="pfX" aria-label="Kapat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <div class="pm-b">
+      <div class="pm-sum">
+        <img id="pfAv" class="pf-av" src="av_admiral.jpg" alt="">
+        <div class="pf-hi"><div class="pf-nm"><span id="pfHeadName"></span> <span id="pfRank"></span></div><div id="pfXp"></div><div class="pf-st" id="pfStats"></div></div>
+        <div class="gold-pill" id="pfGold">🪙 0</div>
+      </div>
+      <div class="pm-2">
+        <div><label class="pf-lb" for="pfName">Kaptan Adı</label><input class="pf-in" id="pfName" maxlength="14" autocomplete="off" spellcheck="false"></div>
+        <div><label class="pf-lb" for="pfMotto">Savaş Sloganı</label><input class="pf-in" id="pfMotto" maxlength="40" autocomplete="off" placeholder="Denizler bizimdir!"></div>
+      </div>
+      <div class="roommsg" id="pfNameMsg"></div>
+      <div class="pf-lb">Komutan Arması</div>
+      <div class="pick4" id="pkAv"></div>
+      <div class="pf-lb">Filo Zırh Teması</div>
+      <div class="pick4" id="pkHull"></div>
+      <div class="pf-lb"><svg class="lbic" viewBox="0 0 24 24" fill="none" stroke="#7cc4ff" stroke-width="2" stroke-linecap="round"><path d="M2 8c2 1.5 4 1.5 6 0s4-1.5 6 0 4 1.5 6 0M2 13c2 1.5 4 1.5 6 0s4-1.5 6 0 4 1.5 6 0M2 18c2 1.5 4 1.5 6 0s4-1.5 6 0 4 1.5 6 0"/></svg>Deniz ve Su Efekti Teması</div>
+      <div class="pick4 sea" id="pkSea"></div>
+      <div class="roommsg" id="shopMsg"></div>
+      <div class="pm-cloud">
+        <div class="pf-lb" style="margin-top:0"><svg class="lbic" viewBox="0 0 24 24" fill="none" stroke="#7cc4ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18h10a4 4 0 0 0 .5-8A6 6 0 0 0 6 9a4.5 4.5 0 0 0 1 9z"/></svg>Güvenli Bulut Senkronizasyonu</div>
+        <div id="gBox"></div><div class="roommsg" id="gMsg"></div>
+      </div>
     </div>
-    <div id="pfXp"></div>
-    <div class="statgrid" id="pfStats"></div>
-    <div class="pf-sec">📅 Günlük Görevler <small id="pfReset"></small></div>
-    <div id="pfTasks"></div>
-    <div class="pf-sec">⚓ Kaptan Profili</div>
-    <label class="pf-lb" for="pfName">Kaptan Adı</label>
-    <input class="pf-in" id="pfName" maxlength="14" autocomplete="off" spellcheck="false">
-    <label class="pf-lb" for="pfMotto">Savaş Sloganı</label>
-    <input class="pf-in" id="pfMotto" maxlength="40" autocomplete="off" placeholder="Denizler bizimdir!">
-    <button class="btn green sm" id="pfSave" style="width:100%;margin-top:10px">💾 Kaydet</button>
-    <div class="roommsg" id="pfNameMsg"></div>
-    <div class="pf-lb">Komutan Arması</div>
-    <div class="pick4" id="pkAv"></div>
-    <div class="pf-lb">Filo Zırh Teması</div>
-    <div class="pick4" id="pkHull"></div>
-    <div class="pf-lb">Deniz Teması</div>
-    <div class="pick4" id="pkSea"></div>
-    <div class="roommsg" id="shopMsg"></div>
-    <div class="pf-sec">☁️ Bulut Senkronizasyonu</div>
-    <div id="gBox"></div><div class="roommsg" id="gMsg"></div>
-    <div class="pf-sec">🌐 Dil / Language</div>
-    <div class="langsw" id="langSw"><button data-lang="tr">Türkçe</button><button data-lang="en">English</button></div>
-    <button class="btn gold" id="pfClose" style="width:100%;margin-top:16px">TAMAM</button>
+    <div class="pm-f"><button class="pm-save" id="pfSave"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h11l4 4v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M8 3v5h7V3M8 21v-7h8v7"/></svg><span>Değişiklikleri Kaydet</span></button></div>
   </div>
 </div>
 
@@ -806,14 +855,14 @@ const EN={
 "Bu senin kendi odan 🙂 Kodu arkadaşına gönder.":"This is your own room 🙂 Send the code to your friend.","Bu oda dolu ya da kapanmış.":"This room is full or closed.","Bağlanılamadı. İnternetini kontrol edip tekrar dene.":"Couldn't connect. Check your internet and try again.",
 "Amiral Battı oynayalım mı? ⚓ Oda kodum: {}":"Want to play Battleship? ⚓ My room code: {}",
 // --- sohbet
-"Rakibin mesajlarını gösterme":"Hide opponent's messages","YERLEŞTİRME":"DEPLOYMENT","DOSTÇA":"FRIENDLY","Sen":"You","🤖 Düşman Amiral":"🤖 Enemy Admiral",
+"Rakibin mesajlarını gösterme":"Hide opponent's messages","YERLEŞTİRME":"DEPLOYMENT","DOSTÇA":"FRIENDLY","Sen":"You","Mesajlar":"Messages","🤖 Düşman Amiral":"🤖 Enemy Admiral",
 "Bir gemiyi yerleştiremedin 😅":"Still can't place a ship? 😅","Hadi, daha yerleştiremedin mi? 😴":"Come on, not deployed yet? 😴","Gemilerini iyi sakla 👀":"Hide your ships well 👀",
 "Bu sefer bulamayacaksın 😏":"You won't find them this time 😏","Hazırım, sen? ⚓":"I'm ready, you? ⚓","Nasıl koydum ama! 💥":"What a shot! 💥","Nasıl batırdım ama! 🔥":"Sunk it like a pro! 🔥",
 "Ballı! 🍯":"Lucky! 🍯","Bu kadar şans olmaz 🙄":"Nobody's that lucky 🙄","Hadi artık oyna ⏳":"Come on, play already ⏳","Iskaladın 😂":"You missed 😂","Radarımdan kaçamazsın 📡":"You can't escape my radar 📡",
 "Sıra bende, hazır ol 🎯":"My turn, get ready 🎯","Filon dağılıyor 🌊":"Your fleet is falling apart 🌊","Su aldın galiba 💦":"Taking on water? 💦","Bir tane daha geliyor 🚀":"Another one's coming 🚀",
 "İyi atış 👏":"Nice shot 👏","Vay be! 😮":"Wow! 😮","Off, çok yakındı 😬":"Ugh, so close 😬","İyi oyun 🤝":"Good game 🤝","Rövanş? 🔁":"Rematch? 🔁",
 // --- profil / görevler / mağaza
-"Kaptan Profili":"Captain Profile","Kaptan Adı":"Captain Name","Savaş Sloganı":"Battle Motto","Denizler bizimdir!":"The seas are ours!","Komutan Arması":"Commander Emblem",
+"Kaptan Profili":"Captain Profile","Kaptan Profili ve Bulut Senkronizasyonu":"Captain Profile & Cloud Sync","Deniz ve Su Efekti Teması":"Sea & Water Effects Theme","Güvenli Bulut Senkronizasyonu":"Secure Cloud Sync","Değişiklikleri Kaydet":"Save Changes","Derin Atlantik dalgaları ve beyaz köpük":"Deep Atlantic swells & crisp seafoam","Buz parçacıkları ve soğuk kutup suları":"Drifting ice floes & glacial frost spray","Turkuaz resif ışığı ve sıcak dalgalar":"Turquoise caustics & sunlit reef spray","Ay ışığı ve biyolüminesan parıltı":"Moonlit abyss & bioluminescent ripples","Kaptan Adı":"Captain Name","Savaş Sloganı":"Battle Motto","Denizler bizimdir!":"The seas are ours!","Komutan Arması":"Commander Emblem",
 "Filo Zırh Teması":"Fleet Hull Theme","Deniz Teması":"Sea Theme","💾 Kaydet":"💾 Save","Kaydedildi ✓":"Saved ✓","Günlük Görevler":"Daily Missions","📅 Günlük Görevler":"📅 Daily Missions",
 "⚓ Kaptan Profili":"⚓ Captain Profile","☁️ Bulut Senkronizasyonu":"☁️ Cloud Sync","Yenilenme":"Resets in","sa":"h","dk":"m","Ödülü Al":"Claim","Alındı":"Claimed",
 "Maç":"Matches","Galibiyet":"Wins","Online G.":"Online W.","sonraki rütbe":"next rank","En yüksek rütbedesin! ⚓":"You've reached the highest rank! ⚓",
@@ -1112,7 +1161,8 @@ const allSunk=b=>b.ships.every(s=>s.hits===s.size);
 const coord=(r,c)=>LETTERS[r]+(c+1);
 
 function newGame(online){
-  online=!!online; $("chatBtn").style.display=online?"":"none"; $("hint").classList.remove("hot"); if(!online){ $("foeLabel").textContent="DÜŞMAN 🎯"; $("enemyPanel").style.removeProperty("--hullF"); }
+  online=!!online; $("chatBtn").style.display=online?"":"none"; $("qchat").dataset.ph=""; setTimeout(renderQChat,0);
+  if(online){ const cb=$("chatBtn"); cb.classList.remove("pulse"); void cb.offsetWidth; cb.classList.add("pulse"); } $("hint").classList.remove("hot"); if(!online){ $("foeLabel").textContent="DÜŞMAN 🎯"; $("enemyPanel").style.removeProperty("--hullF"); }
   state={online,phase:"setup",horizontal:true,placeIdx:0,sel:0,player:newBoard(),enemy:newBoard(),busy:false,view:"player",
          ai:{targets:[]},shotsP:0,hitsP:0,shotsE:0,lastE:null,lastP:null,reveal:false,newShip:-1};
   if(!online) randomPlace(state.enemy);
@@ -1446,6 +1496,7 @@ function endGame(won,opt){
   $("xpRes").innerHTML=xh;
   $("resAgain").textContent=opt.online?"🌐 Yeni Rakip":"↻ Tekrar";
   $("rematchBox").style.display="none"; if(opt.online) setTimeout(()=>rematchUI(ON.g),0);
+  $("qchat").style.display="none";
   const qc=$("resChat"); qc.style.display=opt.online?"":"none";
   if(opt.online){ qc.innerHTML=[19,17,20,100].map(i=>`<button data-i="${i}">${msgText(i)}</button>`).join(""); qc.querySelectorAll("button").forEach(b=>b.onclick=()=>sendMsg(+b.dataset.i)); }
   setTimeout(()=>{
@@ -1717,7 +1768,7 @@ async function sendReady(){
 async function beginOnlineBattle(){
   state.phase="battle"; state.busy=true; ON.anim++; $("player").classList.remove("setup"); $("setupHelp").style.display="none";
   $("fleets").style.display=""; $("hint").textContent="Köşedeki küçük tahtaya dokunarak öbür tahtaya bakabilirsin.";
-  $("enemyPanel").classList.remove("hidden"); $("stage").classList.remove("solo");
+  $("enemyPanel").classList.remove("hidden"); $("stage").classList.remove("solo"); renderQChat();
   render(); banner("SAVAŞ!",ON.g.turn===ON.uid?"İlk atış senin!":"İlk atış rakibin",false); Sound.boom(.4);
   await sleep(1100); ON.anim--; ON.lastTurn=null; onGameRefresh();
 }
@@ -1986,7 +2037,8 @@ function dailyIds(day){ let h=2166136261; for(const ch of day){ h^=ch.charCodeAt
 const AVATARS={admiral:{t:"Amiral Arması",p:0},destroyer:{t:"Muhrip Radarı",p:200},anchor:{t:"Altın Çapa",p:300},compass:{t:"Kuzey Pusulası",p:450}};
 const HULLS={steel:{t:"Çelik Zırh",p:0,f:"contrast(1.06) brightness(1.05)"},arctic:{t:"Kuzey Buzul",p:250,f:"brightness(1.24) saturate(.75) hue-rotate(175deg) contrast(1.05)"},
   stealth:{t:"Gece Hayaleti",p:400,f:"brightness(.76) contrast(1.22) saturate(.65)"},brass:{t:"Kraliyet Pirinç",p:600,f:"sepia(.55) saturate(1.45) brightness(1.04) contrast(1.08)"}};
-const SEAS={classic:{t:"Klasik Okyanus",p:0},arctic:{t:"Arktik Buz Denizi",p:200},tropical:{t:"Tropikal Lagün",p:300},night:{t:"Gece Denizi",p:450}};
+const SEAS={classic:{t:"Klasik Okyanus",p:0,d:"Derin Atlantik dalgaları ve beyaz köpük"},arctic:{t:"Arktik Buz Denizi",p:200,d:"Buz parçacıkları ve soğuk kutup suları"},
+  tropical:{t:"Tropikal Lagün",p:300,d:"Turkuaz resif ışığı ve sıcak dalgalar"},night:{t:"Gece Denizi",p:450,d:"Ay ışığı ve biyolüminesan parıltı"}};
 const avSrc=k=>"av_"+(AVATARS[k]?k:"admiral")+".jpg";
 const hullF=k=>(HULLS[k]||HULLS.steel).f;
 function applyLook(){ const d=PROF.d, R=document.documentElement.style;
@@ -2131,30 +2183,21 @@ function fmtDur(ms){ const h=Math.floor(ms/3600e3), m=Math.floor(ms%3600e3/60e3)
 function renderProfile(){
   const d=PROF.d; PROF.daily(); const i=rankOf(d.xp), next=RANKS[i+1];
   const pct=next?Math.round(100*(d.xp-RANKS[i][0])/(next[0]-RANKS[i][0])):100;
-  $("pfAv").src=avSrc(d.av); $("pfHeadName").textContent=d.name; $("pfHeadMotto").textContent=d.motto?`“${d.motto}”`:"";
+  $("pfAv").src=avSrc(d.av); $("pfHeadName").textContent=d.name;
   $("pfRank").innerHTML=rankBadge(i); $("pfGold").textContent="🪙 "+(d.gold|0);
-  $("pfXp").innerHTML=`<div class="xpbar big"><b style="width:${pct}%"></b></div><div class="mp-xp">${d.xp} XP${next?` — ${T("sonraki rütbe")} <b>${T(next[1])}</b>: ${next[0]} XP`:" — "+T("En yüksek rütbedesin! ⚓")}</div>`;
+  $("pfXp").innerHTML=`<div class="xpbar big"><b style="width:${pct}%"></b></div><div class="mp-xp">${d.xp} XP${next?` · ${T(next[1])}: ${next[0]}`:" · "+T("En yüksek rütbe!")}</div>`;
   if(document.activeElement!==$("pfName")) $("pfName").value=d.name;
   if(document.activeElement!==$("pfMotto")) $("pfMotto").value=d.motto||"";
-  $("pfStats").innerHTML=`<div class="stat"><b>${d.games}</b><small>${T("Maç")}</small></div><div class="stat"><b>${d.wins}</b><small>${T("Galibiyet")}</small></div><div class="stat"><b>${d.onlineWins}</b><small>${T("Online G.")}</small></div>`;
-  $("pfReset").textContent="· "+T("Yenilenme")+": "+fmtDur(msToMidnight());
-  $("pfTasks").innerHTML=d.tasks.map(t=>{ const K=TASKS[t.id], rdy=t.done&&!t.cl;
-    return `<div class="task ${t.cl?"done":""} ${rdy?"ready":""}"><span class="ic">${K.ic}</span><div class="tl"><b>${T(K.t)}</b><div class="tbar"><i style="width:${Math.round(100*t.p/K.n)}%"></i></div></div>
-      <div class="rw"><small>${K.n>1?`${t.p}/${K.n} · `:""}+${K.xp} XP · 🪙${K.g}</small>${rdy?`<button class="claim" data-claim="${t.id}">🎁 ${T("Ödülü Al")}</button>`:t.cl?`<span class="claimed">✓ ${T("Alındı")}</span>`:""}</div></div>`; }).join("");
-  $("pfTasks").querySelectorAll("[data-claim]").forEach(b=>b.onclick=()=>{ const r=PROF.claim(b.dataset.claim); if(!r) return;
-    Sound.win(); vibrate([30,30,60]); const bb=b.getBoundingClientRect(); FX.explosion(bb.left+bb.width/2,bb.top+bb.height/2,.5);
-    $("pfGold").classList.remove("bump"); void $("pfGold").offsetWidth; $("pfGold").classList.add("bump");
-    if(r.r1>r.r0) setTimeout(()=>banner(T("TERFİ!"),T(RANKS[r.r1][1]).toLocaleUpperCase(LANG==="tr"?"tr":"en"),false),400);
-    renderProfile(); });
+  $("pfStats").innerHTML=`<span><b>${d.games}</b> ${T("Maç")}</span><span><b>${d.wins}</b> ${T("Galibiyet")}</span><span><b>${d.onlineWins}</b> ${T("Online G.")}</span>`;
   renderPicks();
-  $("langSw").querySelectorAll("button").forEach(b=>{ b.classList.toggle("on",b.dataset.lang===LANG); b.onclick=()=>setLang(b.dataset.lang); });
   updateGoogleUI(); $("gMsg").textContent="";
 }
 let shopAsk=null;
 function renderPicks(){
   const d=PROF.d;
   const mk=(kind,T0,inner)=>Object.entries(T0).map(([id,it])=>{ const own=PROF.owns(kind,id), on=d[kind]===id, ask=shopAsk===kind+":"+id;
-    return `<button class="pick ${on?"on":""} ${own?"":"lock"} ${ask?"ask":""}" data-k="${kind}" data-id="${id}">${inner(id)}<span>${T(it.t)}</span>${own?"":`<span class="price">${ask?T("Aç")+"? ":"🔒 "}${it.p} 🪙</span>`}</button>`; }).join("");
+    const lbl=kind==="sea"?`<span class="sn"><b>${T(it.t)}</b><small>${T(it.d)}</small></span>`:`<span>${T(it.t)}</span>`;
+    return `<button class="pick ${on?"on":""} ${own?"":"lock"} ${ask?"ask":""}" data-k="${kind}" data-id="${id}">${inner(id)}${lbl}${on&&kind==="sea"?`<span class="ck">✓</span>`:""}${own?"":`<span class="price">${ask?T("Aç")+"? ":"🔒 "}${it.p} 🪙</span>`}</button>`; }).join("");
   $("pkAv").innerHTML=mk("av",AVATARS,id=>`<img class="av" src="${avSrc(id)}" alt="">`);
   $("pkHull").innerHTML=mk("hull",HULLS,id=>`<div class="hullp" style="filter:${hullF(id)} drop-shadow(0 2px 2px rgba(0,0,0,.6))"></div>`);
   $("pkSea").innerHTML=mk("sea",SEAS,id=>`<div class="seap" style="background-image:url(sea_${id}.jpg)"></div>`);
@@ -2173,8 +2216,9 @@ function pickItem(b){
 }
 function saveName(){
   const v=$("pfName").value.trim().replace(/\s+/g," "), err=nameError(v), mo=$("pfMotto").value.trim().replace(/\s+/g," ").slice(0,40), em=mottoError(mo);
-  if(err||em){ Sound.error(); $("pfNameMsg").style.color="#ff9b85"; $("pfNameMsg").textContent=T(err||em); return; }
+  if(err||em){ Sound.error(); $("pfNameMsg").style.color="#ff9b85"; $("pfNameMsg").textContent=T(err||em); $("pfNameMsg").scrollIntoView({block:"center",behavior:"smooth"}); return; }
   PROF.d.name=v; PROF.d.motto=mo; PROF.save(); Sound.place(); renderProfile(); $("pfNameMsg").style.color="#7dffa6"; $("pfNameMsg").textContent=T("Kaydedildi ✓");
+  const sp=$("pfSave").querySelector("span"); sp.textContent=T("Kaydedildi ✓"); clearTimeout(saveName.t); saveName.t=setTimeout(()=>{ sp.textContent=T("Değişiklikleri Kaydet"); },1600);
 }
 function mottoError(m){ if(!m) return null;
   const ws=m.toLocaleLowerCase("tr").replace(/[ç]/g,"c").replace(/[ğ]/g,"g").replace(/[ı]/g,"i").replace(/[ö]/g,"o").replace(/[ş]/g,"s").replace(/[ü]/g,"u").split(/[^a-z0-9]+/).filter(Boolean);
@@ -2227,9 +2271,20 @@ function openChat(){
   $("chatPick").querySelectorAll("[data-i]").forEach(b=>b.onclick=()=>{ sendMsg(+b.dataset.i); $("chatPick").classList.remove("show"); });
   $("chatPick").classList.add("show");
 }
+// oyun ekranındaki hızlı mesajlar (online): duruma göre 3 cümle + 2 emoji + tüm liste
+const QUICK={setup:[4,1,2],war:[5,7,9],over:[19,20,17]};
+function renderQChat(){
+  const q=$("qchat"); if(!q) return; const on=!!(state&&state.online&&ON.active);
+  q.style.display=on&&state.phase!=="over"?"":"none"; if(!on) return;
+  const ph=state.phase==="setup"||state.phase==="ready"?"setup":"war";
+  if(q.dataset.ph===ph) return; q.dataset.ph=ph;
+  q.innerHTML=`<button class="more" data-more>💬 ${T("Mesajlar")}</button>`+QUICK[ph].map(i=>`<button data-i="${i}">${esc(T(msgText(i)))}</button>`).join("")+[100,105].map(i=>`<button class="em" data-i="${i}">${msgText(i)}</button>`).join("");
+  q.querySelectorAll("[data-i]").forEach(b=>b.onclick=()=>sendMsg(+b.dataset.i)); q.querySelector("[data-more]").onclick=openChat;
+}
 function sendMsg(i){
   if(!ON.ref||!ON.active) return;
   const now=Date.now(); if(now-CHAT.last<2500){ Sound.error(); return; } CHAT.last=now;
+  const q=$("qchat"); if(q){ q.classList.add("cool"); setTimeout(()=>q.classList.remove("cool"),2500); }
   CHAT.k++; ON.ref.update({["msg."+ON.uid]:{i,k:CHAT.k}}).catch(()=>{});
   bubble(msgText(i),"me","Sen"); Sound.tone({type:"triangle",f0:880,f1:1320,dur:.12,gain:.12});
 }
@@ -2290,7 +2345,8 @@ updatePlaySub();
 $("pfSave").onclick=saveName;
 $("pfName").addEventListener("keydown",e=>{ if(e.key==="Enter") saveName(); });
 $("pfMotto").addEventListener("keydown",e=>{ if(e.key==="Enter") saveName(); });
-$("pfClose").onclick=()=>{ Sound.click(); shopAsk=null; $("profile").classList.remove("show"); updateMenuProfile(); };
+const closeProf=()=>{ Sound.click(); shopAsk=null; $("profile").classList.remove("show"); updateMenuProfile(); };
+$("pfX").onclick=closeProf; $("profile").addEventListener("click",e=>{ if(e.target.id==="profile") closeProf(); });
 $("foeLabel").onclick=()=>{ if(ON.active) showVs(); };
 $("boardBtn").onclick=openBoard;
 $("bdClose").onclick=()=>{ Sound.click(); $("board").classList.remove("show"); };
