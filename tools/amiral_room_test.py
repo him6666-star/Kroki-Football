@@ -69,6 +69,35 @@ async def main():
                             turn_times.append(round(time.time() - t1, 2))
                 await asyncio.sleep(0.4)
             await asyncio.sleep(4.5)
+        # ---- hız ölçümü: iki taraf da ıskalayarak sırayla 8 atış ----
+        for pg in pages:
+            if await pg.evaluate("state.phase")=="setup": await pg.click("#randomBtn"); await pg.click("#startBtn")
+        for _ in range(60):
+            if [await pg.evaluate("state.phase") for pg in pages] == ["battle", "battle"]: break
+            await asyncio.sleep(0.5)
+        for pg in pages: await pg.evaluate("LOG.length=0")
+        speed = []
+        for k in range(8):
+            t0 = time.time(); sh = None
+            while time.time() - t0 < 20 and sh is None:
+                for i, pg in enumerate(pages):
+                    if await pg.evaluate("ON.g&&ON.g.turn===ON.uid&&!ON.g.pending&&!state.busy&&state.view==='enemy'"): sh = i; break
+                if sh is None: await asyncio.sleep(0.03)
+            if sh is None: print("sıra gelmedi"); break
+            S, O = pages[sh], pages[1 - sh]
+            occ = await O.evaluate("state.player.ships.flatMap(s=>s.cells).map(([r,c])=>r*10+c)")
+            cell = await S.evaluate("(occ)=>{for(let r=0;r<10;r++)for(let c=0;c<10;c++) if(!state.enemy.shots[r][c]&&!occ.includes(r*10+c)) return [r,c];}", occ)
+            t1 = time.time()
+            await S.click(f'#enemy .cell[data-r="{cell[0]}"][data-c="{cell[1]}"]')
+            land = nxt = None
+            while time.time() - t1 < 20 and (land is None or nxt is None):
+                if land is None and await S.evaluate(f"state.enemy.shots[{cell[0]}][{cell[1]}]===1"): land = round(time.time() - t1, 2)
+                if nxt is None and await O.evaluate("ON.g&&ON.g.turn===ON.uid&&!ON.g.pending&&!state.busy&&state.view==='enemy'"): nxt = round(time.time() - t1, 2)
+                await asyncio.sleep(0.03)
+            speed.append({"atan": "AB"[sh], "sonuc_gorundu": land, "rakip_atabilir": nxt})
+        print("HIZ:", json.dumps(speed))
+        for i, pg in enumerate(pages):
+            print("HIZLOG", "AB"[i], "\n  ".join((await pg.evaluate("LOG.slice(0,40)"))))
         await play_until_over(0)
         print("ıskadan sonra rakibin ateş edebilmesi (sn):", turn_times)
         for i, pg in enumerate(pages):
