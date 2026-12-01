@@ -77,7 +77,9 @@ async def main():
             await asyncio.sleep(0.5)
         for pg in pages: await pg.evaluate("LOG.length=0")
         speed = []
-        for k in range(8):
+        for k in range(10):
+            if k == 5:   # canlı dinlemesi takılmış telefonu taklit et: B'nin dinleyicisini kapat
+                await B.evaluate("ON.unsub&&ON.unsub(); ON.unsub=null"); print("B dinleyicisi kapatıldı (takılma taklidi)")
             t0 = time.time(); sh = None
             while time.time() - t0 < 20 and sh is None:
                 for i, pg in enumerate(pages):
@@ -97,7 +99,7 @@ async def main():
             speed.append({"atan": "AB"[sh], "sonuc_gorundu": land, "rakip_atabilir": nxt})
         print("HIZ:", json.dumps(speed))
         for i, pg in enumerate(pages):
-            print("HIZLOG", "AB"[i], "\n  ".join((await pg.evaluate("LOG.slice(0,40)"))))
+            print("HIZLOG", "AB"[i], "\n  ".join((await pg.evaluate("LOG.filter(l=>/takıl|yenilen|cevapsız/.test(l))"))))
         await play_until_over(0)
         print("ıskadan sonra rakibin ateş edebilmesi (sn):", turn_times)
         for i, pg in enumerate(pages):

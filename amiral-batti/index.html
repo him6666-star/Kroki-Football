@@ -121,7 +121,7 @@ button{font-family:inherit;cursor:pointer;border:0;color:inherit}
 @keyframes ripple{to{rotate:360deg}}
 .cell.hit .mark{inset:2%;background:url(fx_breach.webp) center/contain no-repeat;animation:pop .35s,burn 1.1s ease-in-out .35s infinite alternate;will-change:transform}
 .cell.sunk .mark{inset:6%;background-image:url(fx_damage.webp);opacity:.8;filter:saturate(.6) brightness(.75);animation:none}
-@keyframes burn{from{transform:scale(.92);filter:brightness(.9)}to{transform:scale(1);filter:brightness(1.25)}}
+@keyframes burn{from{transform:scale(.92);opacity:.85}to{transform:scale(1);opacity:1}}
 @keyframes pop{from{transform:scale(0)}70%{transform:scale(1.2)}to{transform:scale(1)}}
 .shipimg{position:relative;z-index:2;pointer-events:none}
 .shipimg img{position:absolute;left:0;top:0;height:var(--cell);width:calc(var(--len) * var(--cell) + (var(--len) - 1) * 2px);
@@ -1556,7 +1556,7 @@ async function cancelMatch(){
 function startOnline(){
   resetChat(); setTimeout(()=>{ $("chatBtn").style.display=""; },0);
   ON.searching=false; hideMM(); hideRoom(); $("result").classList.remove("show");
-  ON.active=true; ON.seen=0; ON.resolving=-1; ON.my=null; ON.anim=0; ON.lastTurn=null; ON.revealed=false; ON.g=null;
+  ON.active=true; ON.fast=false; ON.lsnVer=0; ON.polling=false; ON.seen=0; ON.resolving=-1; ON.my=null; ON.anim=0; ON.lastTurn=null; ON.revealed=false; ON.g=null;
   ON.oppReadyShown=false; $("hint").classList.remove("hot");
   ON.done=null; ON.shotAt=0; ON.oppTurnAt=0; ON.setupAt=0; ON.readyBusy=false; ON.ver=-1; ON.pollTick=0; ON.polling=false; ON.switching=false;
   LOG.length=0; L("maç başladı",ON.gid,"ben="+ON.uid.slice(0,5),"rakip="+ON.opp.slice(0,5));
@@ -1571,7 +1571,7 @@ function startOnline(){
 function subscribe(){
   if(ON.unsub){ ON.unsub(); ON.unsub=null; }
   if(!ON.ref||!ON.active) return;
-  ON.unsub=ON.ref.onSnapshot(s=>{ try{ onGame(s); }catch(e){ console.error(e); } },
+  ON.unsub=ON.ref.onSnapshot(s=>{ if(!s.metadata.fromCache){ ON.lsnVer=Math.max(ON.lsnVer||0,gameVer(s.data())); ON.lsnAt=Date.now(); } try{ onGame(s); }catch(e){ console.error(e); } },
     e=>{ console.warn("dinleme hatası",e&&e.code); ON.unsub=null; setTimeout(()=>{ if(ON.active) subscribe(); },2000); });
 }
 function hb(){ if(ON.ref&&ON.active) ON.ref.update({["hb."+ON.uid]:ON.FV.serverTimestamp()}).catch(()=>{}); }
@@ -1586,15 +1586,26 @@ document.addEventListener("visibilitychange",()=>{
 });
 const WAIT_SHOT=45000, WAIT_TURN=(TURN_SEC+35)*1000, WAIT_READY=(SETUP_SEC+40)*1000;
 function oppGone(){ L("rakip yanıt vermiyor → galip"); flushLog(); if(ON.ref&&ON.g&&ON.g.status!=="over") ON.ref.update({status:"over",winner:ON.uid,why:"left"}).catch(()=>{}); }
+// Canlı dinleme bazı telefonlarda (özellikle iPhone Safari) sessizce takılabiliyor: güncellemeler ancak
+// kendi yazdığımızda geliyor. Bunu yakalayıp bağlantıyı yeniliyoruz ve beklerken sık sık sunucuya soruyoruz.
+function streamStuck(why){
+  ON.fast=true; if(Date.now()-(ON.resetAt||0)<15000) return; ON.resetAt=Date.now();
+  L("canlı bağlantı takıldı → yenileniyor",why||"");
+  ON.db.disableNetwork().then(()=>ON.db.enableNetwork()).then(()=>{ if(ON.active) subscribe(); }).catch(e=>L("yenileme hatası",e&&e.code));
+}
 function pollServer(why){
-  if(!ON.ref||ON.polling) return; ON.polling=true;
-  ON.ref.get({source:"server"}).then(s=>{ ON.polling=false;
-    const sg=s.exists?s.data({serverTimestamps:"estimate"}):null;
+  if(!ON.ref) return;
+  if(ON.polling){ if(Date.now()-ON.pollAt<4000) return; L("sunucu sorgusu cevapsız kaldı"); streamStuck("get"); }
+  ON.polling=true; const at=ON.pollAt=Date.now();
+  ON.ref.get({source:"server"}).then(s=>{ if(ON.pollAt===at) ON.polling=false;
+    const sg=s.exists?s.data({serverTimestamps:"estimate"}):null, pv=gameVer(sg);
+    // sunucuda dinleyicinin getirmediği yeni bir durum var mı? 1,5 sn içinde dinleyici de getirmezse bağlantı takılmış demektir
+    if(sg&&ON.ver>=0&&pv>(ON.lsnVer||0)) setTimeout(()=>{ if(ON.active&&(ON.lsnVer||0)<pv) streamStuck("v"+pv+">"+(ON.lsnVer||0)); },1500);
     // atışım sunucuya hiç ulaşmadıysa (bekleyen atış yok, sonuç yok, sıra bende) tekrar ateş edebileyim
     if(ON.my&&sg&&sg.status==="battle"&&!sg.pending&&sg.turn===ON.uid&&(sg.res||[]).length===ON.my.n&&Date.now()-ON.shotAt>8000){
       L("atış kaybolmuş, tekrar ateş serbest #"+ON.my.n); const {r,c}=ON.my; state.enemy.shots[r][c]=0; ON.my=null; ON.anim=0; state.busy=false; ON.lastTurn=null; ON.ver=-1; render(); }
     try{ onGame(s); }catch(e){ console.error(e); }
-  }).catch(e=>{ ON.polling=false; L("sunucu sorgu hatası",e&&e.code); });
+  }).catch(e=>{ if(ON.pollAt===at) ON.polling=false; L("sunucu sorgu hatası",e&&e.code); });
 }
 function checkOpp(){
   const g=ON.g; if(!ON.active||document.hidden) return;
@@ -1603,7 +1614,8 @@ function checkOpp(){
   // bekleme sırasında birkaç saniyede bir sunucuya doğrudan sor (canlı bağlantı takılsa bile oyun ilerlesin)
   const waiting=(g.status==="battle"&&(g.turn===ON.opp||(g.pending&&g.pending.by===ON.uid)||ON.my))||(g.status==="setup"&&state.phase==="ready");
   ON.pollTick=(ON.pollTick||0)+1;
-  if(waiting&&ON.pollTick%4===0) pollServer();
+  // bekleme sırasında: normalde 3 sn, bağlantı bir kez takıldıysa her sn sunucuya sor
+  if(waiting&&(ON.fast||ON.pollTick%3===0)) pollServer();
   if(ON.pollTick%15===0) flushLog();
   const h=g.hb||{}, mine=h[ON.uid], opp=h[ON.opp], now=Date.now();
   if(mine&&opp&&mine.toMillis&&opp.toMillis&&mine.toMillis()-opp.toMillis()>OPP_TIMEOUT) return oppGone();
@@ -1781,7 +1793,7 @@ function applyMy(){
   } else {
     state.enemy.shots[r][c]=1; render(); Sound.splash(); FX.splash(x1,y1); msg(`🌊 <b>${coord(r,c)}</b> ıska...`);
   }
-  setTimeout(()=>{ ON.anim--; afterAnim(); }, e.hit?(e.sunk?950:250):450);
+  setTimeout(()=>{ ON.anim--; afterAnim(); }, e.hit?(e.sunk?900:250):300);
 }
 function afterAnim(){ const g=ON.g; if(!g||ON.anim) return;
   if(g.status==="over") return onlineOver(g);
@@ -1809,18 +1821,18 @@ function resolveIncoming(p){
 async function playIncoming(r,c,res){
   ON.anim++; tclr("turn");
   if(document.hidden){ render(); ON.anim--; afterAnim(); return; }
-  if(state.view!=="player"){ setView("player"); await sleep(330); }
+  if(state.view!=="player"){ setView("player"); await sleep(220); }
   setTurn("foe","⚠️ RAKİP ATEŞ ETTİ");
   const [x1,y1]=cellCenter("player",r,c);
   Sound.shoot(.45); Sound.whistle(.55,1.3);
-  await shellP(innerWidth/2,-30,x1,y1,.38);
+  await shellP(innerWidth/2,-30,x1,y1,.32);
   render();
   if(res.hit){
     Sound.boom(); FX.explosion(x1,y1,res.sunk?1.3:1); screenShake(true); flash(); vibrate(res.sunk?[100,50,200]:80);
     if(res.sunk){ sinkFx("player",res.sunk); Sound.sunk(); banner("BATTIN!",res.sunk.name.toUpperCase()+" KAYBEDİLDİ",true); }
     msg(res.sunk?`☠️ <b>${res.sunk.name}</b>'ın battı!`:`💢 Rakip <b>${coord(r,c)}</b>'den vurdu!`);
   } else { Sound.splash(); FX.splash(x1,y1); msg(`Rakip <b>${coord(r,c)}</b>'yi ıskaladı! 😮‍💨`); }
-  await sleep(res.hit?(res.sunk?950:450):500);
+  await sleep(res.hit?(res.sunk?900:350):280);
   ON.anim--; ON.oppTurnAt=Date.now(); afterAnim();
 }
 
