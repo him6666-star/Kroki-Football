@@ -1,0 +1,32 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "kabuk": {
+      "$oda": {
+        ".read": "auth != null && $oda.matches(/^[a-z0-9]{4}$/)",
+        "$kisi": {
+          ".write": "auth != null && auth.uid === $kisi && $oda.matches(/^[a-z0-9]{4}$/)",
+          ".validate": "newData.hasChildren(['s', 'w', 'q'])",
+          "s": { ".validate": "newData.isNumber()" },
+          "q": { ".validate": "newData.isNumber()" },
+          "w": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 9" },
+          "n": { ".validate": "newData.isString() && newData.val().length <= 12" },
+          "m": { ".validate": "newData.isString() && newData.val().length <= 8" },
+          "g": { ".validate": "newData.isNumber()" },
+          "b": { ".validate": "newData.isNumber()" },
+          "r": { ".validate": "newData.isNumber()" },
+          "z": { ".validate": "newData.isNumber()" },
+          "f": { ".validate": "newData.isNumber() || (newData.isString() && newData.val().length <= 8)" },
+          "h": { ".validate": "newData.isNumber() || newData.hasChildren(['0', '1', '2'])", "$i": { ".validate": "$i.matches(/^[0-3]$/) && newData.isNumber()" } },
+          "p": { "$i": { ".validate": "$i.matches(/^[0-3]$/) && newData.isNumber()" } },
+          "v": { "$i": { ".validate": "$i.matches(/^[0-2]$/) && newData.isNumber()" } },
+          "e": { "$i": { ".validate": "$i.matches(/^[0-2]$/) && newData.isNumber()" } },
+          "y": { "$i": { ".validate": "$i.matches(/^[0-9]$/) && newData.isNumber()" } },
+          "c": { "$i": { ".validate": "$i.matches(/^[0-4]$/) && newData.isString() && newData.val().length <= 16" } },
+          "$baska": { ".validate": false }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,19 @@
+name: Kabuk Firebase kurulumu
+# Kabuk'un iki kisilik modu icin ayri bir Realtime Database acar, kurallarini yukler ve dener.
+on:
+  push:
+    branches: [kabuk-kurulum]
+    paths: ["kabuk/**", ".github/workflows/kabuk-firebase-setup.yml"]
+  workflow_dispatch:
+jobs:
+  kur:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - run: echo '${{ secrets.FIREBASE_KEY }}' > "$RUNNER_TEMP/key.json"
+      - run: pip install -q google-auth requests
+      - run: python kabuk/kur.py
+        env:
+          ANAHTAR: ${{ runner.temp }}/key.json
