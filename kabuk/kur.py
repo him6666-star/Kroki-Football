@@ -25,7 +25,7 @@ for k in range(6):
     time.sleep(10)
 else: sys.exit(1)
 # deneme: iki gecici anonim oyuncu
-key = re.search(r'apiKey:\s*"([^"]+)"', open('amiral-batti/' + next(f for f in os.listdir('amiral-batti') if f.endswith(('.html', '.js')) and 'apiKey' in open('amiral-batti/' + f, encoding='utf8', errors='ignore').read()), encoding='utf8').read()).group(1)
+key = re.search(r'apiKey:\s*"([^"]+)"', open('amiral-batti/index.html', encoding='utf8').read()).group(1)
 ID = 'https://identitytoolkit.googleapis.com/v1/accounts'
 def gir(ref):
     r = requests.post(f'{ID}:signUp', params={'key': key}, json={'returnSecureToken': True}, headers={'Referer': ref, 'Origin': ref.rstrip('/')}); print('anonim giris', r.status_code, '' if r.ok else r.text[:300]); r.raise_for_status(); return r.json()
@@ -45,6 +45,23 @@ dene('tum odalari okuyamaz', 401, requests.get(f'{URL}/kabuk.json', params=A))
 dene('fazla alan yazamaz', 401, requests.put(U('test', ua), params=A, json={**D, 'x': 'cop'}))
 dene('uzun ad yazamaz', 401, requests.put(U('test', ua), params=A, json={**D, 'n': 'a' * 13}))
 dene('gecersiz oda kodu', 401, requests.put(U('uzunkod', ua), params=A, json=D))
+# canli akis: B odayi dinler, A saniyede ~9 kez yazar
+import threading, statistics
+gecikme, dur = [], threading.Event()
+def dinle():
+    with requests.get(U('test'), params=B, headers={'Accept': 'text/event-stream'}, stream=True, timeout=30) as r:
+        print('akis', r.status_code, r.headers.get('content-type'))
+        for l in r.iter_lines(chunk_size=1, decode_unicode=True):
+            if dur.is_set(): return
+            if l and l.startswith('data: {'):
+                d = json.loads(l[6:]); v = d.get('data')
+                if d.get('path') == '/' + ua and isinstance(v, dict): gecikme.append(time.time() * 1000 - v['q'])
+t = threading.Thread(target=dinle, daemon=True); t.start(); time.sleep(2)
+with requests.Session() as S:
+    for k in range(40):
+        S.put(U('test', ua), params=A, json={**D, 's': k + 2, 'q': time.time() * 1000}); time.sleep(.08)
+time.sleep(1.5); dur.set()
+print('canli mesaj', len(gecikme), '/ 40, ortanca gecikme ms', round(statistics.median(gecikme)) if gecikme else None); ok &= len(gecikme) >= 36
 dene('ayrilinca siler', 200, requests.delete(U('test', ua), params=A))
 for u in (a, b): requests.post(f'{ID}:delete', params={'key': key}, json={'idToken': u['idToken']})
 print('ADRES', URL); sys.exit(0 if ok else 1)
