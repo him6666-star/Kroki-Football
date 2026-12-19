@@ -23,7 +23,8 @@
           "v": { "$i": { ".validate": "$i.matches(/^[0-2]$/) && newData.isNumber()" } },
           "e": { "$i": { ".validate": "$i.matches(/^[0-2]$/) && newData.isNumber()" } },
           "y": { "$i": { ".validate": "$i.matches(/^[0-9]$/) && newData.isNumber()" } },
-          "c": { "$i": { ".validate": "$i.matches(/^[0-4]$/) && newData.isString() && newData.val().length <= 16" } },
+          "c": { "$i": { ".validate": "$i.matches(/^[0-7]$/) && newData.isString() && newData.val().length <= 16" } },
+          "k": { ".validate": "newData.isString() && newData.val().length <= 900" },
           "$baska": { ".validate": false }
         }
       }

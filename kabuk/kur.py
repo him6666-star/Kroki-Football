@@ -43,6 +43,8 @@ dene('baskasinin yerine yazamaz', 401, requests.put(U('test', ub), params=A, jso
 dene('girissiz okuyamaz', 401, requests.get(U('test')))
 dene('tum odalari okuyamaz', 401, requests.get(f'{URL}/kabuk.json', params=A))
 dene('fazla alan yazamaz', 401, requests.put(U('test', ua), params=A, json={**D, 'x': 'cop'}))
+dene('zirh ve mini oyun alani yazar', 200, requests.put(U('test', ua), params=A, json={**D, 'w': 5, 'c': ['pijama', '', '', '', '', 'm1', 'g1', 'k1'], 'k': 'a' * 600}))
+dene('cok uzun mini oyun alani yazamaz', 401, requests.put(U('test', ua), params=A, json={**D, 'k': 'a' * 901}))
 dene('uzun ad yazamaz', 401, requests.put(U('test', ua), params=A, json={**D, 'n': 'a' * 13}))
 dene('gecersiz oda kodu', 401, requests.put(U('uzunkod', ua), params=A, json=D))
 # canli akis: B odayi dinler, A saniyede ~9 kez yazar
