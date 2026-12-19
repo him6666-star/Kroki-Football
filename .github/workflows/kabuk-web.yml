@@ -1,0 +1,52 @@
+name: Kabuk web yayini
+on:
+  push:
+    branches: [kabuk-kurulum]
+    paths: ["kabuk-web/**", ".github/workflows/kabuk-web.yml"]
+  workflow_dispatch:
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Anahtari yaz
+        run: echo '${{ secrets.FIREBASE_KEY }}' > "$RUNNER_TEMP/key.json"
+      - name: Siteyi bul / olustur
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/key.json
+        run: |
+          FB="npx -y firebase-tools@13"
+          $FB hosting:sites:list --project scribble-kick --json > sites.json
+          ADLAR="kabuk kabuk-oyun kabuk-oyunu kabuk-macera"
+          SITE=""
+          for name in $ADLAR; do
+            if grep -q "sites/$name\"" sites.json; then SITE=$name; echo "Mevcut site: $name"; break; fi
+          done
+          if [ -z "$SITE" ]; then for name in $ADLAR; do
+            if $FB hosting:sites:create "$name" --project scribble-kick --non-interactive; then SITE=$name; echo "Yeni site: $name"; break; fi
+            echo "$name alinamadi, sonrakini deniyorum"
+          done; fi
+          if [ -z "$SITE" ]; then echo "HATA: site olusturulamadi"; exit 1; fi
+          echo "SITE=$SITE" >> "$GITHUB_ENV"
+      - name: Yukle
+        working-directory: kabuk-web
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/key.json
+        run: |
+          sed -i "s/SITE_ADI/$SITE/" firebase.json
+          npx -y firebase-tools@13 deploy --project scribble-kick --only "hosting:$SITE" --non-interactive
+          echo "ADRES: https://$SITE.web.app"
+      - name: Denetle
+        run: |
+          sleep 5
+          for f in / three.min.js font.css muzik/koy.mp3 ses/zipla.wav ikon.png; do
+            echo "$f $(curl -s -o /tmp/f -w '%{http_code} %{content_type} %{size_download}' "https://$SITE.web.app/${f#/}")"
+          done
+          curl -s "https://$SITE.web.app/" | cmp - kabuk-web/public/index.html && echo "SAYFA AYNI"
+          KEY=$(grep -o 'apiKey:"[^"]*"' kabuk-web/public/index.html | cut -d'"' -f2)
+          echo "anonim giris: $(curl -s -o /dev/null -w '%{http_code}' -H "Origin: https://$SITE.web.app" -H "Referer: https://$SITE.web.app/" -H 'Content-Type: application/json' -d '{"returnSecureToken":true}' "https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=$KEY")"
