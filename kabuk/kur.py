@@ -65,5 +65,15 @@ with requests.Session() as S:
 time.sleep(1.5); dur.set()
 print('canli mesaj', len(gecikme), '/ 40, ortanca gecikme ms', round(statistics.median(gecikme)) if gecikme else None); ok &= len(gecikme) >= 36
 dene('ayrilinca siler', 200, requests.delete(U('test', ua), params=A))
+KU = lambda k: f'{URL}/kayit/{k}.json'
+K = {'v': 1, 't': 123, 'd': json.dumps({'inci': 5})}
+dene('kayit yazar', 200, requests.put(KU('abcdefgh2345'), params=A, json=K))
+r = requests.get(KU('abcdefgh2345'), params=B); dene('kodu bilen baska cihaz okur', 200, r); print('   okunan', (r.json() or {}).get('d'))
+dene('girissiz kayit okuyamaz', 401, requests.get(KU('abcdefgh2345')))
+dene('kayitlarin hepsini okuyamaz', 401, requests.get(f'{URL}/kayit.json', params=A))
+dene('kisa kod yazamaz', 401, requests.put(KU('abc'), params=A, json=K))
+dene('fazla alan yazamaz', 401, requests.put(KU('abcdefgh2345'), params=A, json={**K, 'x': 1}))
+dene('cok buyuk kayit yazamaz', 401, requests.put(KU('abcdefgh2345'), params=A, json={**K, 'd': 'a' * 60001}))
+dene('kayit silinir', 200, requests.delete(KU('abcdefgh2345'), params=A))
 for u in (a, b): requests.post(f'{ID}:delete', params={'key': key}, json={'idToken': u['idToken']})
 print('ADRES', URL); sys.exit(0 if ok else 1)
