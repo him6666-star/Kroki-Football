@@ -2181,7 +2181,7 @@ function yaninaGit(){const D=dost;if(!D||!D.w)return;if(D.w===LV&&arkFrom!=='bas
 /* ---------- Köy, düşmanlar, oyunlar ---------- */
 /* ---------- Müzik: dünyaya göre parça, dikişsiz döngü, yumuşak geçiş ---------- */
 /* ad: [döngü başı, döngü sonu] saniye. Dosyalar muzik/ klasöründe; dosya yoksa eski müzik kutusu çalar. */
-const MUZ={koy: [13.631678, 50.558027], ada: [19.905374, 50.873084], kor: [10.387846, 55.387846], buz: [4.077007, 51.81941], bulut: [11.541565, 46.426916], lunapark: [4.320884, 62.29322], arena: [19.76322, 53.738821]},MZ={buf:{},yuk:{},yer:{},ad:'',src:null,g:null,t0:0,bek:0,kis:1,sev:-1,acik:true,coz:[]};
+const MUZ={koy: [13.631678, 50.558027], ada: [19.905374, 50.873084], kor: [10.387846, 55.387846], buz: [4.077007, 51.81941], bulut: [11.541565, 46.426916], lunapark: [4.320884, 62.29322], arena: [19.76322, 53.738821], col: [19.637551, 77.089433]},MZ={buf:{},yuk:{},yer:{},ad:'',src:null,g:null,t0:0,bek:0,kis:1,sev:-1,acik:true,coz:[]};
 try{MZ.acik=localStorage.getItem('kabuk-muzik')!=='0'}catch(e){}
 let FXB=null,MZB=null;
 const fxYol=()=>{if(!FXB){const c=AC.createDynamicsCompressor();c.threshold.value=-9;c.ratio.value=8;c.attack.value=.003;c.release.value=.15;c.connect(AC.destination);FXB=AC.createGain();FXB.gain.value=1.5;FXB.connect(c);MZB=AC.createGain();MZB.gain.value=0;MZB.connect(c)}return FXB};
