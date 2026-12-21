@@ -1058,10 +1058,15 @@ function fareTut(e){if(e.pointerType!=='mouse'||touch||fareYok||state!=='oyun')r
 let luna=null;
 function lunaKapi(g){const R1=['#ef5b3f','#ffc93c','#2f9fe0','#6cc04a','#a45be0','#ff8fb0'],z0=7.2,p=[];
   for(const s of [-1,1])for(let k=0;k<6;k++)p.push([cyl(.26,.26,.9,12),k%2?'#ffffff':'#ef5b3f',[s*2.9,.45+k*.9,z0]]);
-  p.push([tor(2.9,.32,10,30,PI),'#ffc93c',[0,5.4,z0]],[box(4.6,1.1,.3),'#ef5b3f',[0,6.1,z0+.05]],[box(4.8,1.3,.2),'#ffffff',[0,6.1,z0-.05]],[box(3,.04,6.6),'#c2301f',[0,.03,z0+.2]],[box(3.2,.03,6.8),'#ffc93c',[0,.02,z0+.2]]);
+  p.push([tor(2.9,.32,10,30,PI),'#ffc93c',[0,5.4,z0]],[box(5.7,1.75,.3),'#c2301f',[0,6.15,z0+.02]],[box(5.95,1.95,.2),'#ffc93c',[0,6.15,z0-.06]],[box(3,.04,6.6),'#c2301f',[0,.03,z0+.2]],[box(3.2,.03,6.8),'#ffc93c',[0,.02,z0+.2]]);
   for(let k=0;k<3;k++)p.push([cone(.55,.9,3),'#ffffff',[0,.12,z0+1.2+k*1.4],[-PI/2,0,0],[1,1,.3]]);
-  g.add(mesh(G(p),MF));const e=yazi('GİRİŞ','#ef5b3f','#ffffff');scene.remove(e);e.material.depthTest=true;e.position.set(0,6.1,z0+.25);e.scale.set(4,.87,1);g.add(e);
+  g.add(mesh(G(p),MF));for(const yon of [1,-1]){const e=lunaTabela();e.position.set(0,6.15,z0+(yon>0?.18:-.17));if(yon<0)e.rotation.y=PI;g.add(e)}
   const n=26,l=new THREE.InstancedMesh(sph(.12,8,6),new THREE.MeshBasicMaterial(),n);for(let i=0;i<n;i++){const a=i/(n-1)*PI;DM.position.set(cos(a)*3.32,5.4+sin(a)*3.32,z0+.1);DM.updateMatrix();l.setMatrixAt(i,DM.matrix);l.setColorAt(i,new THREE.Color(R1[i%6]))}l.frustumCulled=false;g.add(l);luna={l,n,R1,t:0,c:new THREE.Color()}}
+function lunaTabela(){const c=document.createElement('canvas');c.width=1024;c.height=320;const x=c.getContext('2d'),t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;
+  const ciz=()=>{x.clearRect(0,0,1024,320);x.fillStyle='#ef5b3f';x.beginPath();x.roundRect(10,10,1004,300,46);x.fill();x.lineWidth=14;x.strokeStyle='#ffffff';x.stroke();x.textAlign='center';x.textBaseline='middle';x.lineJoin='round';
+    x.font="900 150px 'Baloo 2', 'Arial Black', sans-serif";x.lineWidth=24;x.strokeStyle='#17324d';x.strokeText('LUNAPARK',512,128);x.fillStyle='#ffd54a';x.fillText('LUNAPARK',512,128);
+    x.font="800 82px 'Baloo 2', 'Arial Black', sans-serif";x.lineWidth=12;x.strokeText('GİRİŞ',512,252);x.fillStyle='#ffffff';x.fillText('GİRİŞ',512,252);t.needsUpdate=true};
+  ciz();document.fonts&&document.fonts.ready.then(ciz);const m=new THREE.Mesh(new THREE.PlaneGeometry(5.5,1.72),new THREE.MeshBasicMaterial({map:t,transparent:true}));m.userData.yok=true;return m}
 function lunaIsik(){if(!luna||LV!==5)return;const t=floor(clock*4);if(t===luna.t)return;luna.t=t;for(let i=0;i<luna.n;i++){luna.c.set(luna.R1[i%6]).multiplyScalar((i+t)%3===0?2:.55);luna.l.setColorAt(i,luna.c)}luna.l.instanceColor.needsUpdate=true}
 
 /* ---------- 7. Sandıktan çıkan eşya görünür, istersen takarsın ---------- */
