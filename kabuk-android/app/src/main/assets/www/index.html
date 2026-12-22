@@ -1321,7 +1321,7 @@ const seen={};
 let quake=0,toastT=0;const toast=(s,d=4)=>{$('toast').classList.toggle('kisa',s.length<=8);$('toast').textContent=s;$('toast').classList.add('on');toastT=d};
 const heart=f=>`<svg viewBox="0 0 24 24"><path d="M12 21C5 15 2.500 11.500 2.500 8a5 5 0 0 1 9.500-2 5 5 0 0 1 9.500 2c0 3.500-2.500 7-9.500 13z" fill="${f?'#ef5b3f':'#d9ceb5'}"/></svg>`;
 const kalkanS=f=>`<svg viewBox="0 0 24 24"><path d="M12 2l8 3v6c0 5.500-3.500 9-8 11-4.500-2-8-5.500-8-11V5z" fill="${f?'#3f8fe0':'#d9ceb5'}"/></svg>`;
-const hud=()=>{$('hearts').innerHTML=Array.from({length:maxHp()},(_,k)=>heart(k<P.hp)).join('')+Array.from({length:kalkanMax()},(_,k)=>kalkanS(k<P.kal)).join('');$('nEgg').textContent=LV===5?Object.keys(SAVE.koylu).length+'/8':eggs.filter(e=>e.got).length+'/6';$('nPearl').textContent=SAVE.inci};
+const hud=()=>{$('hearts').innerHTML=Array.from({length:maxHp()},(_,k)=>heart(k<P.hp)).join('')+Array.from({length:kalkanMax()},(_,k)=>kalkanS(k<P.kal)).join('');$('nEgg').textContent=LV===5?Object.keys(SAVE.koylu).length+'/10':eggs.filter(e=>e.got).length+'/6';$('nPearl').textContent=SAVE.inci};
 const gain=n=>{SAVE.inci+=n*perk('cift',1);$('nPearl').textContent=SAVE.inci};
 const near=(o,r)=>hypot(P.x-o.x,P.z-o.z)<r;
 const speed=()=>hypot(P.vx,P.vz);

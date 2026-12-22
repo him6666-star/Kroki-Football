@@ -54,12 +54,14 @@ jobs:
         with: { name: kabuk-apk }
       - run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          pip install -q pillow
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           cat > dene.sh <<'S'
           adb install -r app-release.apk
           adb logcat -c
           adb shell am start -W -n com.fairridegames.kabuk/.MainActivity
           sleep 60; adb exec-out screencap -p > 1.png
+          python3 -c "from PIL import Image;i=Image.open('1.png').convert('RGB');print('EKRAN',i.size,'RENK',len(set(i.resize((160,72)).getdata())),[i.getpixel((int(i.width*a),int(i.height*b))) for a,b in ((.02,.5),(.5,.3),(.5,.8),(.98,.5))])"
           adb shell dumpsys activity activities | grep -m2 "ResumedActivity" || true
           adb shell input keyevent 4; sleep 3
           adb shell pidof com.fairridegames.kabuk && echo "GERI: acik" || echo "GERI: kapandi"
