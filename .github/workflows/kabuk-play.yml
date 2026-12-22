@@ -42,6 +42,7 @@ jobs:
         run: |
           pip install -q google-api-python-client google-auth
           python play.py app/build/outputs/bundle/release/app-release.aab
+          python store.py
       - uses: actions/upload-artifact@v4
         with: { name: "kabuk-aab-2.0.${{ github.run_number }}", path: kabuk-android/app/build/outputs/bundle/release/app-release.aab }
       - uses: actions/upload-artifact@v4
