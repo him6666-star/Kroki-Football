@@ -1,0 +1,73 @@
+name: Kabuk AAB
+# Imzali AAB + APK derler, sanal telefonda acip dener, Play durumunu gosterir. play.txt "evet" ise kapali teste taslak yukler.
+on:
+  push:
+    branches: [kabuk-kurulum]
+    paths: ['kabuk-android/**', '.github/workflows/kabuk-play.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  derle:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: kabuk-android } }
+    env:
+      SURUM_KODU: ${{ github.run_number }}
+      SURUM_ADI: 2.0.${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: 8.14.3 }
+      - name: Oyun dosyalari
+        run: |
+          W=app/src/main/assets/www
+          for f in ../kabuk-web/public/*; do [ "$(basename $f)" = index.html ] || cp -r "$f" $W/; done
+          ls $W $W/muzik $W/ses
+      - name: Derle
+        env:
+          KS_B64: ${{ secrets.UPLOAD_KEYSTORE_B64 }}
+          UPLOAD_KS: ${{ runner.temp }}/upload.jks
+          UPLOAD_KS_PASS: ${{ secrets.UPLOAD_KS_PASS }}
+          UPLOAD_KEY_ALIAS: ${{ secrets.UPLOAD_KEY_ALIAS }}
+          UPLOAD_KEY_PASS: ${{ secrets.UPLOAD_KEY_PASS }}
+        run: |
+          echo "$KS_B64" | tr -d ' \r\n' | base64 -d > "$UPLOAD_KS"
+          gradle --no-daemon -q bundleRelease assembleRelease
+          ls -la app/build/outputs/bundle/release app/build/outputs/apk/release
+          keytool -printcert -jarfile app/build/outputs/bundle/release/app-release.aab | grep SHA1
+      - name: Play
+        env: { PLAY_JSON: "${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}" }
+        run: |
+          pip install -q google-api-python-client google-auth
+          python play.py app/build/outputs/bundle/release/app-release.aab
+      - uses: actions/upload-artifact@v4
+        with: { name: "kabuk-aab-2.0.${{ github.run_number }}", path: kabuk-android/app/build/outputs/bundle/release/app-release.aab }
+      - uses: actions/upload-artifact@v4
+        with: { name: kabuk-apk, path: kabuk-android/app/build/outputs/apk/release/app-release.apk }
+  dene:
+    needs: derle
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: kabuk-apk }
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          cat > dene.sh <<'S'
+          adb install -r app-release.apk
+          adb logcat -c
+          adb shell am start -W -n com.fairridegames.kabuk/.MainActivity
+          sleep 60; adb exec-out screencap -p > 1.png
+          adb shell dumpsys activity activities | grep -m2 "ResumedActivity" || true
+          adb shell input keyevent 4; sleep 3
+          adb shell pidof com.fairridegames.kabuk && echo "GERI: acik" || echo "GERI: kapandi"
+          adb shell dumpsys activity activities | grep -m1 "ResumedActivity" || true
+          adb logcat -d | grep -iE "chromium|AndroidRuntime|FATAL|kabuk" | tail -40
+          S
+      - uses: reactivecircus/android-emulator-runner@v2
+        with: { api-level: 35, target: google_apis, arch: x86_64, profile: pixel_6, script: bash dene.sh }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: dene, path: "*.png" }

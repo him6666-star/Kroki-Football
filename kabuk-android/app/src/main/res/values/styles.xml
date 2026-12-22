@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <color name="gece">#1b2a66</color>
+  <style name="Oyun" parent="@android:style/Theme.Material.NoActionBar.Fullscreen"><item name="android:windowBackground">@color/gece</item><item name="android:statusBarColor">@color/gece</item><item name="android:navigationBarColor">@color/gece</item></style>
+</resources>

@@ -1,0 +1,22 @@
+plugins { id 'com.android.application' }
+android {
+  namespace 'com.fairridegames.kabuk'
+  compileSdk 36
+  defaultConfig {
+    applicationId 'com.fairridegames.kabuk'
+    minSdk 24
+    targetSdk 36
+    versionCode((System.getenv('SURUM_KODU') ?: '1') as int)
+    versionName((System.getenv('SURUM_ADI') ?: '2.0'))
+  }
+  androidResources { noCompress 'mp3', 'wav', 'woff2' }
+  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+  signingConfigs { yayin {
+    if (System.getenv('UPLOAD_KS')) {
+      storeFile file(System.getenv('UPLOAD_KS')); storePassword System.getenv('UPLOAD_KS_PASS')
+      keyAlias System.getenv('UPLOAD_KEY_ALIAS'); keyPassword System.getenv('UPLOAD_KEY_PASS')
+    }
+  } }
+  buildTypes { release { minifyEnabled false; signingConfig signingConfigs.yayin } }
+  lint { checkReleaseBuilds false; abortOnError false }
+}
