@@ -56,7 +56,11 @@ public class MainActivity extends Activity {
                 return new WebResourceResponse("text/plain", "utf-8", 404, "Yok", null, new ByteArrayInputStream(new byte[0]));
             }
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
-                return !HOST.equals(r.getUrl().getHost());
+                if (HOST.equals(r.getUrl().getHost())) return false;
+                /* Gizlilik sayfasi telefonun tarayicisinda acilir, baska adrese cikilmaz */
+                if ("https://kabuk.web.app/gizlilik.html".equals(r.getUrl().toString()))
+                    try { startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, r.getUrl())); } catch (RuntimeException e) { /* tarayici yok */ }
+                return true;
             }
             /* Bellek azalip goruntu motoru kapanirsa uygulama cokmesin, yeniden acilsin */
             public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) { recreate(); return true; }
