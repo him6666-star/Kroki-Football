@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Robot Deneme</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:#eef2f6;color:#14202c;font:16px/1.4 system-ui,sans-serif;padding:16px 16px 40px;max-width:560px;margin:auto}
+h1{font-size:22px;margin:0 0 4px}h2{font-size:16px;margin:24px 0 8px}
+#durum{margin:0 0 12px;color:#48586a}
+button{font:600 15px/1.2 system-ui,sans-serif;min-height:48px;padding:8px;border:1px solid #c3ced9;border-radius:10px;background:#fff;color:#14202c;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+button:active{background:#d5e6f8}button:disabled{opacity:.45}
+.ana{width:100%;background:#0a5fb4;color:#fff;border-color:#0a5fb4;min-height:56px;font-size:17px}
+.ana:active{background:#084a8d}
+.g{display:grid;gap:8px;grid-template-columns:repeat(2,1fr)}
+.u{grid-template-columns:repeat(3,1fr)}
+.tut{touch-action:none}
+#sira{min-height:48px;background:#fff;border:1px dashed #9fb0c1;border-radius:10px;padding:10px;margin-bottom:8px}
+label{display:flex;gap:10px;align-items:center;min-height:48px}
+input[type=checkbox]{width:22px;height:22px}
+pre{background:#14202c;color:#cfe3f7;padding:10px;border-radius:10px;font-size:12px;height:150px;overflow:auto;white-space:pre-wrap;margin:0}
+</style></head><body>
+<h1>Robot Deneme</h1>
+<p id="durum" role="status">Bağlı değil. Robotu aç, yere koy, sonra bağlan.</p>
+<button class="ana" id="bag">Robota bağlan</button>
+<h2>İlk deneme</h2>
+<div class="g"><button data-k="1">Kol 1 kaldır</button><button data-k="3">Kol 1 indir</button>
+<button data-k="13">Kol 2 kaldır</button><button data-k="15">Kol 2 indir</button></div>
+<h2>Dans</h2>
+<button class="ana" id="dans">Bizim dansı oynat</button>
+<h2>Yürüt (basılı tut)</h2>
+<div class="g u"><span></span><button class="tut" data-y="3">İleri</button><span></span>
+<button class="tut" data-y="5">Sol</button><button id="dur">Dur</button><button class="tut" data-y="1">Sağ</button>
+<span></span><button class="tut" data-y="7">Geri</button><span></span></div>
+<h2>Kendi sıranı yap</h2>
+<div id="sira">Boş. Aşağıdan hareket ekle.</div>
+<div class="g"><button id="oyna">Sırayı oynat</button><button id="sil">Temizle</button></div>
+<label><input type="checkbox" id="ayni">Hareketi "aynı anda" türüyle ekle</label>
+<div class="g" id="liste"></div>
+<h2>Kayıt</h2>
+<pre id="log"></pre>
+<script>
+const $=i=>document.getElementById(i);
+const AD={1:'Kol 1 yukarı',3:'Kol 1 yukarıdan indir',5:'Kol 1 yana aç',7:'Kol 1 yandan indir',9:'El 1 bük',11:'El 1 indir',13:'Kol 2 yukarı',15:'Kol 2 yukarıdan indir',17:'Kol 2 yana aç',19:'Kol 2 yandan indir',21:'El 2 bük',23:'El 2 indir',25:'Bel salla',27:'Dön 1',29:'Dön 2',31:'İleri 1',33:'Geri 1',35:'İleri 2',37:'Geri 2',39:'Yüz: normal',41:'Yüz: sıkılmış',43:'Yüz: gülen',45:'Yüz: uykulu',47:'Yüz: kızgın',49:'Müzik 1',51:'Müzik 2',53:'Müzik 3',55:'Müzik 4',57:'Müzik 5'};
+const DANS=[43,1,13,25,3,15,5,17,27,7,19,25,41,1,14,3,15,39];
+let kar=null,kuyruk=Promise.resolve(),mesgul=0,sira=[],sayac=null;
+const log=t=>{$('log').textContent+=new Date().toLocaleTimeString('tr-TR')+'  '+t+'\n';$('log').scrollTop=1e6};
+const durum=t=>{$('durum').textContent=t;log(t)};
+const hex=a=>[...a].map(b=>b.toString(16).padStart(2,'0').toUpperCase()).join(' ');
+const top8=a=>a.reduce((x,y)=>x+y,0)&255;
+const program=k=>[0xB2,k.length,...k,top8(k),0xAA];
+const kumanda=y=>{const v=[1,y?100:0,y,0,0,0];return[0xB6,6,...v,top8(v),0xAA]};
+function yolla(d,sessiz){
+  if(!kar){durum('Önce robota bağlan.');return}
+  if(sessiz&&mesgul)return;
+  const hedef=kar;mesgul++;
+  kuyruk=kuyruk.then(async()=>{for(let i=0;i<d.length;i+=20)await hedef.writeValueWithoutResponse(new Uint8Array(d.slice(i,i+20)));if(!sessiz)log('Gitti: '+hex(d))})
+   .catch(e=>log('Gönderilemedi: '+e.message)).finally(()=>mesgul--);
+}
+const bekle=ms=>new Promise(r=>setTimeout(r,ms));
+$('bag').onclick=async()=>{
+  if(!navigator.bluetooth){durum('Bu sayfada Bluetooth kapalı. Android Chrome ile aç; Chrome\'daysan bana haber ver.');return}
+  $('bag').disabled=true;
+  try{
+    const c=await navigator.bluetooth.requestDevice({filters:[{namePrefix:'JT'}],optionalServices:[0xAE00]});
+    durum('Bağlanıyor: '+c.name);
+    c.addEventListener('gattserverdisconnected',()=>{kar=null;birak();$('bag').textContent='Robota bağlan';durum('Bağlantı koptu.')});
+    const s=await(await c.gatt.connect()).getPrimaryService(0xAE00);
+    const k=await s.getCharacteristic(0xAE01);
+    try{const n=await s.getCharacteristic(0xAE02);n.addEventListener('characteristicvaluechanged',e=>log('Robottan: '+hex(new Uint8Array(e.target.value.buffer))));await n.startNotifications()}catch(e){log('Robotu dinleme açılamadı: '+e.message)}
+    kar=k;await bekle(400);yolla([1]);setTimeout(()=>kar===k&&yolla([1]),1600);
+    $('bag').textContent='Bağlı: '+c.name;durum('Bağlandı. 2 saniye bekle, sonra "Kol 1 kaldır"a bas.');
+  }catch(e){durum('Bağlanamadı: '+e.message)}
+  $('bag').disabled=false;
+};
+document.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>yolla(program([+b.dataset.k])));
+$('dans').onclick=()=>yolla(program(DANS));
+function birak(){if(sayac){clearInterval(sayac);sayac=null;if(kar){yolla(kumanda(0));setTimeout(()=>kar&&yolla(kumanda(0)),100)}}}
+document.querySelectorAll('[data-y]').forEach(b=>{
+  b.onpointerdown=()=>{if(sayac)birak();if(!kar)return yolla([]);const p=kumanda(+b.dataset.y);log('Yürüt: '+hex(p));yolla(p,true);sayac=setInterval(()=>yolla(p,true),100)};
+  for(const o of['pointerup','pointercancel','pointerleave'])b.addEventListener(o,birak);
+  b.oncontextmenu=e=>e.preventDefault();
+});
+document.addEventListener('visibilitychange',()=>document.hidden&&birak());
+$('dur').onclick=()=>{birak();yolla(kumanda(0))};
+const ciz=()=>$('sira').textContent=sira.length?sira.map((k,i)=>(i+1)+'. '+AD[k%2?k:k-1]+(k%2?'':' (aynı anda)')).join('  '):'Boş. Aşağıdan hareket ekle.';
+for(const k in AD){const b=document.createElement('button');b.textContent=AD[k];b.onclick=()=>{if(sira.length>=50)return durum('En fazla 50 hareket.');sira.push(+k+($('ayni').checked?1:0));ciz()};$('liste').append(b)}
+$('oyna').onclick=()=>sira.length?yolla(program(sira)):durum('Önce hareket ekle.');
+$('sil').onclick=()=>{sira=[];ciz()};
+</script></body></html>
