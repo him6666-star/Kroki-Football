@@ -32,6 +32,7 @@ pre{background:#14202c;color:#cfe3f7;padding:10px;border-radius:10px;font-size:1
 <form id="yaz"><input type="text" id="metin" maxlength="400" placeholder="Ya da buraya yaz" aria-label="Robota yaz"><button>Gönder</button></form>
 <label>Robotun sesi <select id="ses"><option value="Leda">Ses 1 (genç kadın)</option><option value="Puck">Ses 2 (neşeli erkek)</option><option value="Aoede">Ses 3 (kadın)</option><option value="Charon">Ses 4 (erkek)</option></select></label>
 <label><input type="checkbox" id="surekli">Cevaptan sonra yine dinle</label>
+<label><input type="checkbox" id="oynat">Konuşurken kollarını oynatsın</label>
 <label><input type="checkbox" id="ters">Sağ ve sol kol karışıyorsa işaretle</label>
 <details><summary>Söyleyebileceğin komutlar</summary>
 <p>Sağ kolunu kaldır, sol kolunu indir, kollarını yana aç, el salla, belini salla, dans et, etrafında dön, ileri git, 3 saniye geri git, sağa dön, dur, gül, kız, uyu, müzik 2 çal, hikâye anlat, sesini kıs, sesini aç. İkisini birleştirebilirsin: "kollarını kaldır sonra dans et".</p></details>
@@ -162,9 +163,7 @@ function sus(){calar.onended=calar.onerror=null;calar.pause();if(window.speechSy
 function seslendir(metin,yuz,hareketler,ses64,bitti){
   const bu=nesil,son=()=>{if(son.ok)return;son.ok=1;clearInterval(jest);clearTimeout(koru);if(bu===nesil)bitti()};
   let koru=setTimeout(son,6000+metin.length*150);
-  if(kar)yolla(program([YUZ[yuz]||39,...hareketler.flatMap(h=>HAREKET[h]?HAREKET[h]():[])].slice(0,50)));
-  const mini=[()=>[kol('sag','bukul'),kol('sag','ac')],()=>[kol('sol','bukul'),kol('sol','ac')],()=>[kol('sag','yana'),kol('sag','kapat')]];let i=0;
-  clearInterval(jest);jest=setInterval(()=>{if(kar)yolla(program(mini[i++%mini.length]()))},6000);
+  if(kar)yolla(program([YUZ[yuz]||39,...($('oynat').checked?hareketler.slice(0,1):[]).flatMap(h=>HAREKET[h]?HAREKET[h]():[])].slice(0,50)));
   sus();
   const yedek=()=>{if(bu===nesil)telefonSesi(metin,son)};
   if(!ses64){log('Doğal ses gelmedi, telefonun sesi kullanılıyor.');return yedek()}
@@ -202,7 +201,7 @@ function basla(){
   const R=window.SpeechRecognition||window.webkitSpeechRecognition;
   if(!R){$('bot').textContent='Bu tarayıcı konuşmayı tanımıyor. Chrome ile aç ya da aşağıya yaz.';return}
   sus();
-  nesil++;clearInterval(jest);
+  nesil++;clearInterval(jest);clearTimeout(yuru);birak();if(kar)yolla(kumanda(0));
   const r=dinle=new R();r.lang='tr-TR';r.interimResults=true;let soz='',hata='';
   $('mik').textContent='Dinliyorum…';$('mik').classList.add('acik');
   r.onresult=e=>{const s=e.results[e.results.length-1];soz=s[0].transcript;$('sen').textContent='Sen: '+soz};
@@ -214,7 +213,7 @@ function basla(){
 }
 $('mik').onclick=()=>{if(dinle){dinle.stop()}else{susSay=0;basla()}};
 $('yaz').onsubmit=e=>{e.preventDefault();const t=$('metin').value;$('metin').value='';if(dinle)dinle.abort();isle(t)};
-for(const id of['ters','surekli']){try{$(id).checked=localStorage.getItem('robot-'+id)==='1'}catch(e){}$(id).onchange=()=>{try{localStorage.setItem('robot-'+id,$(id).checked?'1':'0')}catch(e){}}}
+for(const id of['ters','surekli','oynat']){try{$(id).checked=localStorage.getItem('robot-'+id)==='1'}catch(e){}$(id).onchange=()=>{try{localStorage.setItem('robot-'+id,$(id).checked?'1':'0')}catch(e){}}}
 try{$('ses').value=localStorage.getItem('robot-ses')||'Leda'}catch(e){}
 if(!$('ses').value)$('ses').value='Leda';
 $('ses').onchange=()=>{try{localStorage.setItem('robot-ses',$('ses').value)}catch(e){}};
