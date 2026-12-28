@@ -7,10 +7,12 @@ const MODELS = ['gemini-3.5-flash', 'gemini-flash-latest', 'gemini-2.5-flash'];
 const DAILY_LIMIT = 300;
 const FACES = ['normal', 'gulen', 'uykulu', 'kizgin', 'sikilmis'];
 const MOVES = ['el_salla', 'kollari_kaldir', 'sol_kol', 'sag_kol', 'bel_salla', 'don', 'dans'];
+const VOICES = ['Leda', 'Puck', 'Aoede', 'Charon'];
 let ai = null, good = null;
 
 const SYSTEM = `Sen evde yaşayan, neşeli, meraklı ve kibar bir oyuncak robotsun. Adın Bot. Seninle çocuklar da konuşuyor.
 - Hangi dilde konuşulursa o dilde, varsayılan olarak Türkçe cevap ver.
+- Günlük konuşma diliyle, sıcak ve doğal konuş; ders anlatır gibi ya da resmî konuşma, her cevapta kendini tanıtma.
 - Cevabın sesli okunacak: en fazla 3 kısa cümle, emoji, madde işareti ve sembol yok. Hikâye ya da masal istenirse en fazla 8 cümle.
 - Söz konuşma tanımadan geliyor, yanlış yazılmış olabilir; makul anlamı çıkar.
 - Bilmediğin şeyi uydurma; hava durumu ve haber gibi güncel bilgilere erişemediğini söyle.
@@ -47,8 +49,26 @@ async function ask(contents) {
   throw last;
 }
 
+// Dogal ses (Cloud Text-to-Speech, Chirp 3 HD). Olmazsa null doner, sayfa telefonun kendi sesini kullanir.
+async function speak(text, voice) {
+  try {
+    const {access_token: token} = await admin.credential.applicationDefault().getAccessToken();
+    const r = await fetch('https://texttospeech.googleapis.com/v1/text:synthesize', {
+      method: 'POST', signal: AbortSignal.timeout(12000),
+      headers: {Authorization: 'Bearer ' + token, 'Content-Type': 'application/json'},
+      body: JSON.stringify({input: {text}, voice: {languageCode: 'tr-TR', name: 'tr-TR-Chirp3-HD-' + voice}, audioConfig: {audioEncoding: 'MP3'}}),
+    });
+    const j = await r.json();
+    if (!r.ok) throw new Error(r.status + ' ' + (j.error && j.error.message));
+    return j.audioContent || null;
+  } catch (e) {
+    console.warn('ses', String(e && e.message || e).slice(0, 300));
+    return null;
+  }
+}
+
 exports.robotSohbet = onCall(
-  {region: 'europe-west1', memory: '512MiB', timeoutSeconds: 40, maxInstances: 2, cors: ['https://alan-avcisi.web.app']},
+  {region: 'europe-west1', memory: '512MiB', timeoutSeconds: 60, maxInstances: 2, cors: ['https://alan-avcisi.web.app']},
   async req => {
     const d = req.data || {};
     const text = typeof d.text === 'string' ? d.text.trim().slice(0, 400) : '';
@@ -73,8 +93,10 @@ exports.robotSohbet = onCall(
     try { raw = await ask(contents); } catch (e) { throw new HttpsError('unavailable', 'Yapay zekâ yanıt vermedi'); }
     let o = {};
     try { o = JSON.parse((raw.match(/\{[\s\S]*\}/) || ['{}'])[0]); } catch (e) { console.warn('json okunamadi'); }
+    const reply = String(o.reply || 'Buna cevap veremiyorum, başka bir şey soralım mı?').slice(0, 1200);
     return {
-      reply: String(o.reply || 'Buna cevap veremiyorum, başka bir şey soralım mı?').slice(0, 1200),
+      reply,
+      audio: await speak(reply, VOICES.includes(d.voice) ? d.voice : VOICES[0]),
       face: FACES.includes(o.face) ? o.face : 'normal',
       moves: (Array.isArray(o.moves) ? o.moves : []).filter(m => MOVES.includes(m)).slice(0, 3),
     };

@@ -21,6 +21,7 @@ input[type=checkbox]{width:22px;height:22px}
 .soz{background:#fff;border-radius:10px;padding:12px;margin:8px 0;min-height:76px;overflow-wrap:anywhere}.soz p{margin:0 0 6px}
 form{display:flex;gap:8px}input[type=text]{flex:1;min-width:0;font:16px system-ui,sans-serif;min-height:48px;border:1px solid #c3ced9;border-radius:10px;padding:8px 12px}
 details{margin-top:20px}summary{font-weight:600;min-height:48px;display:flex;align-items:center;cursor:pointer}
+select{font:16px system-ui,sans-serif;min-height:48px;border:1px solid #c3ced9;border-radius:10px;padding:8px;background:#fff;color:#14202c;flex:1}
 pre{background:#14202c;color:#cfe3f7;padding:10px;border-radius:10px;font-size:12px;height:150px;overflow:auto;white-space:pre-wrap;margin:0}
 </style></head><body>
 <h1>Robot</h1>
@@ -29,6 +30,7 @@ pre{background:#14202c;color:#cfe3f7;padding:10px;border-radius:10px;font-size:1
 <button class="ana" id="mik">Konuş</button>
 <div class="soz"><p id="sen">Komut ver ya da soru sor: "kollarını kaldır", "dans et", "gökyüzü neden mavi?"</p><p id="bot" role="status"></p></div>
 <form id="yaz"><input type="text" id="metin" maxlength="400" placeholder="Ya da buraya yaz" aria-label="Robota yaz"><button>Gönder</button></form>
+<label>Robotun sesi <select id="ses"><option value="Leda">Ses 1 (genç kadın)</option><option value="Puck">Ses 2 (neşeli erkek)</option><option value="Aoede">Ses 3 (kadın)</option><option value="Charon">Ses 4 (erkek)</option></select></label>
 <label><input type="checkbox" id="surekli">Cevaptan sonra yine dinle</label>
 <label><input type="checkbox" id="ters">Sağ ve sol kol karışıyorsa işaretle</label>
 <details><summary>Söyleyebileceğin komutlar</summary>
@@ -154,34 +156,44 @@ function uygula(k){
   if(k.y)yurut(k.y,k.sn);else if(k.b)yolla([...k.b,(k.b[2]+k.b[3])&255,0xAA]);else yolla(program(k.p));
   $('bot').textContent='Tamam.';
 }
-function hepsiniDurdur(){nesil++;clearTimeout(yuru);clearInterval(jest);birak();if(kar)yolla(kumanda(0));if(window.speechSynthesis)speechSynthesis.cancel();if(dinle)dinle.abort()}
-function seslendir(metin,yuz,hareketler,bitti){
+function hepsiniDurdur(){nesil++;clearTimeout(yuru);clearInterval(jest);birak();if(kar)yolla(kumanda(0));sus();if(dinle)dinle.abort()}
+const calar=new Audio();
+function sus(){calar.onended=calar.onerror=null;calar.pause();if(window.speechSynthesis)speechSynthesis.cancel()}
+function seslendir(metin,yuz,hareketler,ses64,bitti){
   const bu=nesil,son=()=>{if(son.ok)return;son.ok=1;clearInterval(jest);clearTimeout(koru);if(bu===nesil)bitti()};
-  let koru=setTimeout(son,4000+metin.length*130);
+  let koru=setTimeout(son,6000+metin.length*150);
   if(kar)yolla(program([YUZ[yuz]||39,...hareketler.flatMap(h=>HAREKET[h]?HAREKET[h]():[])].slice(0,50)));
-  if(!window.speechSynthesis){log('Bu telefonda sesli okuma yok.');return son()}
   const mini=[()=>[kol('sag','bukul'),kol('sag','ac')],()=>[kol('sol','bukul'),kol('sol','ac')],()=>[kol('sag','yana'),kol('sag','kapat')]];let i=0;
   clearInterval(jest);jest=setInterval(()=>{if(kar)yolla(program(mini[i++%mini.length]()))},6000);
+  sus();
+  const yedek=()=>{if(bu===nesil)telefonSesi(metin,son)};
+  if(!ses64){log('Doğal ses gelmedi, telefonun sesi kullanılıyor.');return yedek()}
+  calar.onended=son;calar.onerror=()=>{calar.onerror=null;log('Ses çalınamadı.');yedek()};
+  calar.src='data:audio/mp3;base64,'+ses64;
+  calar.play().catch(e=>{if(e.name==='NotAllowedError'){log('Ses engellendi: '+e.message);yedek()}});
+}
+function telefonSesi(metin,son){
+  if(!window.speechSynthesis){log('Bu telefonda sesli okuma yok.');return son()}
   speechSynthesis.cancel();
   // Uzun metin tek parçada kesilebildiği için cümle cümle okunur.
   const c=metin.match(/[^.!?]+[.!?]*/g)||[metin];
   const ses=speechSynthesis.getVoices().find(v=>/^tr/i.test(v.lang));
-  window._u=c.map((t,n)=>{const u=new SpeechSynthesisUtterance(t.trim());u.lang='tr-TR';if(ses)u.voice=ses;u.pitch=1.25;if(n===c.length-1)u.onend=son;u.onerror=e=>{if(e.error!=='canceled'&&e.error!=='interrupted')log('Okuma hatası: '+e.error);son()};return u});
+  window._u=c.map((t,n)=>{const u=new SpeechSynthesisUtterance(t.trim());u.lang='tr-TR';if(ses)u.voice=ses;if(n===c.length-1)u.onend=son;u.onerror=e=>{if(e.error!=='canceled'&&e.error!=='interrupted')log('Okuma hatası: '+e.error);son()};return u});
   window._u.forEach(u=>speechSynthesis.speak(u));
 }
 async function isle(soz){
   soz=soz.trim();if(!soz)return;
   $('sen').textContent='Sen: '+soz;$('bot').textContent='';log('Duydum: '+soz);
   const k=coz(soz);
-  if(k){if(!k.dur)nesil++;clearTimeout(yuru);clearInterval(jest);birak();uygula(k);if(!k.dur)tekrar(k.y?k.sn*1000+400:1500);return}
-  nesil++;const bu=nesil;clearInterval(jest);$('bot').textContent='Düşünüyorum…';
-  const kes=new AbortController(),z=setTimeout(()=>kes.abort(),40000);
+  if(k){sus();if(!k.dur)nesil++;clearTimeout(yuru);clearInterval(jest);birak();uygula(k);if(!k.dur)tekrar(k.y?k.sn*1000+400:1500);return}
+  sus();nesil++;const bu=nesil;clearInterval(jest);$('bot').textContent='Düşünüyorum…';
+  const kes=new AbortController(),z=setTimeout(()=>kes.abort(),60000);
   try{
-    const r=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({data:{text:soz.slice(0,400),history:gecmis}}),signal:kes.signal});
+    const r=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({data:{text:soz.slice(0,400),history:gecmis,voice:$('ses').value}}),signal:kes.signal});
     const j=await r.json();if(bu!==nesil)return;
     if(!j.result)throw new Error(j.error&&j.error.message||'Yanıt yok');
     const o=j.result;gecmis=[...gecmis,{q:soz,a:o.reply}].slice(-6);
-    $('bot').textContent='Robot: '+o.reply;seslendir(o.reply,o.face,o.moves||[],()=>tekrar(500));
+    $('bot').textContent='Robot: '+o.reply;seslendir(o.reply,o.face,o.moves||[],o.audio,()=>tekrar(500));
   }catch(e){if(bu===nesil){$('bot').textContent='Cevap alamadım: '+(e.name==='AbortError'?'çok uzun sürdü':e.message);log($('bot').textContent)}}
   finally{clearTimeout(z)}
 }
@@ -189,7 +201,7 @@ function tekrar(ms){const bu=nesil;if($('surekli').checked)setTimeout(()=>{if(bu
 function basla(){
   const R=window.SpeechRecognition||window.webkitSpeechRecognition;
   if(!R){$('bot').textContent='Bu tarayıcı konuşmayı tanımıyor. Chrome ile aç ya da aşağıya yaz.';return}
-  if(window.speechSynthesis)speechSynthesis.cancel();
+  sus();
   nesil++;clearInterval(jest);
   const r=dinle=new R();r.lang='tr-TR';r.interimResults=true;let soz='',hata='';
   $('mik').textContent='Dinliyorum…';$('mik').classList.add('acik');
@@ -203,6 +215,9 @@ function basla(){
 $('mik').onclick=()=>{if(dinle){dinle.stop()}else{susSay=0;basla()}};
 $('yaz').onsubmit=e=>{e.preventDefault();const t=$('metin').value;$('metin').value='';if(dinle)dinle.abort();isle(t)};
 for(const id of['ters','surekli']){try{$(id).checked=localStorage.getItem('robot-'+id)==='1'}catch(e){}$(id).onchange=()=>{try{localStorage.setItem('robot-'+id,$(id).checked?'1':'0')}catch(e){}}}
+try{$('ses').value=localStorage.getItem('robot-ses')||'Leda'}catch(e){}
+if(!$('ses').value)$('ses').value='Leda';
+$('ses').onchange=()=>{try{localStorage.setItem('robot-ses',$('ses').value)}catch(e){}};
 document.addEventListener('visibilitychange',()=>{if(document.hidden)hepsiniDurdur()});
 if(window.speechSynthesis)speechSynthesis.getVoices();
 </script></body></html>

@@ -14,6 +14,10 @@ jobs:
           node-version: 22
       - name: Anahtari yaz
         run: echo '${{ secrets.FIREBASE_KEY }}' > "$RUNNER_TEMP/key.json"
+      - name: Seslendirme servisini ac
+        run: |
+          gcloud auth activate-service-account --key-file="$RUNNER_TEMP/key.json"
+          gcloud services enable texttospeech.googleapis.com --project scribble-kick
       - name: Sadece robotSohbet'i yukle
         env:
           GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/key.json
@@ -23,7 +27,10 @@ jobs:
       - name: Dene
         run: |
           U=https://europe-west1-scribble-kick.cloudfunctions.net/robotSohbet
-          for q in "Merhaba, sen kimsin?" "Gökyüzü neden mavi?"; do
-            curl -s --max-time 45 -w '\nDURUM %{http_code} SURE %{time_total}\n' -H 'Content-Type: application/json' -H 'Origin: https://alan-avcisi.web.app' -d "{\"data\":{\"text\":\"$q\"}}" $U | tee yanit.txt
-            grep -q '"reply"' yanit.txt
+          for v in Leda Puck Aoede Charon; do
+            curl -s --max-time 60 -o y.json -w "$v DURUM %{http_code} SURE %{time_total}\n" -H 'Content-Type: application/json' -H 'Origin: https://alan-avcisi.web.app' -d "{\"data\":{\"text\":\"Bugün ne yapalım?\",\"voice\":\"$v\"}}" $U
+            jq -r '.result.reply' y.json
+            jq -r '.result.audio // empty' y.json | base64 -d > s.mp3
+            echo "SES $v $(stat -c %s s.mp3) bayt"
+            test "$(stat -c %s s.mp3)" -gt 5000
           done
