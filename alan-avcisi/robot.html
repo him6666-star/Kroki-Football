@@ -21,6 +21,7 @@ input[type=checkbox]{width:22px;height:22px}
 .soz{background:#fff;border-radius:10px;padding:12px;margin:8px 0;min-height:76px;overflow-wrap:anywhere}.soz p{margin:0 0 6px}
 form{display:flex;gap:8px}input[type=text]{flex:1;min-width:0;font:16px system-ui,sans-serif;min-height:48px;border:1px solid #c3ced9;border-radius:10px;padding:8px 12px}
 details{margin-top:20px}summary{font-weight:600;min-height:48px;display:flex;align-items:center;cursor:pointer}
+#sarki{margin:8px 0}#yt,#sarki iframe{width:100%;height:210px;border:0;border-radius:10px}#ad{margin:8px 0;overflow-wrap:anywhere}
 select{font:16px system-ui,sans-serif;min-height:48px;border:1px solid #c3ced9;border-radius:10px;padding:8px;background:#fff;color:#14202c;flex:1}
 pre{background:#14202c;color:#cfe3f7;padding:10px;border-radius:10px;font-size:12px;height:150px;overflow:auto;white-space:pre-wrap;margin:0}
 </style></head><body>
@@ -29,13 +30,14 @@ pre{background:#14202c;color:#cfe3f7;padding:10px;border-radius:10px;font-size:1
 <button class="ana" id="bag">Robota bağlan</button>
 <button class="ana" id="mik">Konuş</button>
 <div class="soz"><p id="sen">Komut ver ya da soru sor: "kollarını kaldır", "dans et", "gökyüzü neden mavi?"</p><p id="bot" role="status"></p></div>
+<div id="sarki" hidden><div id="yt"></div><p id="ad"></p><div class="g"><button id="sonraki">Başka sonuç</button><button id="kapat">Şarkıyı kapat</button></div></div>
 <form id="yaz"><input type="text" id="metin" maxlength="400" placeholder="Ya da buraya yaz" aria-label="Robota yaz"><button>Gönder</button></form>
 <label>Robotun sesi <select id="ses"><option value="Leda">Ses 1 (genç kadın)</option><option value="Puck">Ses 2 (neşeli erkek)</option><option value="Aoede">Ses 3 (kadın)</option><option value="Charon">Ses 4 (erkek)</option></select></label>
 <label><input type="checkbox" id="surekli">Cevaptan sonra yine dinle</label>
 <label><input type="checkbox" id="oynat">Konuşurken kollarını oynatsın</label>
 <label><input type="checkbox" id="ters">Sağ ve sol kol karışıyorsa işaretle</label>
 <details><summary>Söyleyebileceğin komutlar</summary>
-<p>Sağ kolunu kaldır, sol kolunu indir, kollarını yana aç, el salla, belini salla, dans et, etrafında dön, ileri git, 3 saniye geri git, sağa dön, dur, gül, kız, uyu, müzik 2 çal, hikâye anlat, sesini kıs, sesini aç. İkisini birleştirebilirsin: "kollarını kaldır sonra dans et".</p></details>
+<p>Sağ kolunu kaldır, sol kolunu indir, kollarını yana aç, el salla, belini salla, dans et, etrafında dön, ileri git, 3 saniye geri git, sağa dön, dur, gül, kız, uyu, müzik 2 çal, Lvbel C5 çal, şarkıyı kapat, hikâye anlat, sesini kıs, sesini aç. İkisini birleştirebilirsin: "kollarını kaldır sonra dans et".</p></details>
 <details><summary>Düğmelerle kontrol</summary>
 <h2>Kollar</h2>
 <div class="g"><button data-k="1">Kol 1 kaldır</button><button data-k="3">Kol 1 indir</button>
@@ -149,6 +151,36 @@ function coz(ham){
   if(c.length===1||c.some(x=>x.dur))return c.find(x=>x.dur)||c[0];
   return c.every(x=>x.p)?{p:c.flatMap(x=>x.p).slice(0,50)}:null;
 }
+// ---- YouTube'dan şarkı ----
+let oyn=null,liste=[],kacinci=0,caliyor=false,araVerildi=false,ytHazir=null;
+function sarkiIste(ham){
+  const t=sade(ham);if(/ ve | sonra /.test(' '+t+' '))return null;
+  const m=t.match(/^(?:robot |bana |hadi |şimdi )*(.+?) (?:çal|çalar mısın|çalsana|çalabilir misin)$/)||t.match(/^(?:robot |bana )*(.+? şarkı\S*) aç(?:ar mısın|sana)?$/);
+  if(!m)return null;
+  const q=m[1].replace(/(^| )(youtube|youtubedan|youtube dan|şarkısını|şarkısı|şarkılarını|şarkısından|şarkıyı|müziğini|müziği|bir şarkı|bir|bana)(?= |$)/g,' ').replace(/\s+/g,' ').trim().replace(/\b(level|lvl|label|lebel|lövbel|levbel) ?(c ?5|ce beş|c beş|si beş|si 5)\b/,'lvbel c5');
+  return !q||/^(müzik|şarkı|robot|zili?|kapıy?ı?)( \S+)?$/.test(q)?null:q;
+}
+const sarkiKapatMi=t=>/^(robot )?(şarkıyı|müziği|şarkı|müzik) (kapat|durdur|dursun|sustur)$/.test(sade(t));
+function sarkiKapat(){araVerildi=caliyor=false;$('sarki').hidden=true;if(oyn&&oyn.stopVideo)oyn.stopVideo()}
+function sarkiAra(){if(caliyor&&oyn){araVerildi=true;oyn.pauseVideo()}}
+function sarkiDevam(ms){if(!araVerildi)return;const bu=nesil;setTimeout(()=>{if(bu===nesil&&araVerildi&&!dinle){araVerildi=false;oyn.playVideo()}},ms)}
+function ytYukle(){return ytHazir||(ytHazir=new Promise((ok,no)=>{window.onYouTubeIframeAPIReady=ok;const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';s.onerror=()=>{ytHazir=null;no(new Error('YouTube açılamadı'))};document.head.append(s)}))}
+function siradaki(){if(++kacinci<liste.length)goster();else $('bot').textContent='Başka sonuç yok.'}
+function goster(){
+  const v=liste[kacinci];$('sarki').hidden=false;const d=document.createElement('textarea');d.innerHTML=v.title;$('ad').textContent=d.value;log('Şarkı: '+d.value);
+  if(oyn&&oyn.loadVideoById)return oyn.loadVideoById(v.id);
+  oyn=new YT.Player('yt',{videoId:v.id,playerVars:{autoplay:1,playsinline:1,rel:0},events:{onReady:e=>e.target.playVideo(),onStateChange:e=>{caliyor=e.data===1||e.data===3},onError:e=>{log('YouTube hatası '+e.data);siradaki()}}});
+}
+async function sarkiCal(q){
+  nesil++;const bu=nesil;araVerildi=false;$('bot').textContent='Arıyorum: '+q;
+  try{
+    const [r]=await Promise.all([fetch(API.replace('robotSohbet','robotSarki'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({data:{q}})}),ytYukle()]);
+    const j=await r.json();if(bu!==nesil)return;
+    if(!j.result)throw new Error(j.error&&j.error.message||'Yanıt yok');
+    if(!j.result.items.length){$('bot').textContent='"'+q+'" için şarkı bulamadım.';return}
+    liste=j.result.items;kacinci=0;$('bot').textContent='Çalıyorum. Başlamazsa videoya dokun.';goster();
+  }catch(e){if(bu===nesil){$('bot').textContent='Şarkıyı açamadım: '+e.message;log($('bot').textContent)}}
+}
 let yuru=null,jest=null,nesil=0,dinle=null,gecmis=[],susSay=0;
 function yurut(y,sn){birak();const p=kumanda(y);log('Yürüt: '+hex(p)+' '+sn+' sn');yolla(p,true);sayac=setInterval(()=>yolla(p,true),100);const bu=sayac;yuru=setTimeout(()=>{if(sayac===bu)birak()},sn*1000)}
 function uygula(k){
@@ -183,8 +215,11 @@ function telefonSesi(metin,son){
 async function isle(soz){
   soz=soz.trim();if(!soz)return;
   $('sen').textContent='Sen: '+soz;$('bot').textContent='';log('Duydum: '+soz);
+  if(sarkiKapatMi(soz)){sarkiKapat();$('bot').textContent='Kapattım.';return}
+  const q=sarkiIste(soz);if(q){sus();sarkiAra();sarkiCal(q);return}
   const k=coz(soz);
-  if(k){sus();if(!k.dur)nesil++;clearTimeout(yuru);clearInterval(jest);birak();uygula(k);if(!k.dur)tekrar(k.y?k.sn*1000+400:1500);return}
+  if(!k)sarkiAra();else if(k.dur)sarkiKapat();
+  if(k){sus();if(!k.dur)nesil++;clearTimeout(yuru);clearInterval(jest);birak();uygula(k);if(!k.dur){sarkiDevam(300);tekrar(k.y?k.sn*1000+400:1500)}return}
   sus();nesil++;const bu=nesil;clearInterval(jest);$('bot').textContent='Düşünüyorum…';
   const kes=new AbortController(),z=setTimeout(()=>kes.abort(),60000);
   try{
@@ -192,15 +227,15 @@ async function isle(soz){
     const j=await r.json();if(bu!==nesil)return;
     if(!j.result)throw new Error(j.error&&j.error.message||'Yanıt yok');
     const o=j.result;gecmis=[...gecmis,{q:soz,a:o.reply}].slice(-6);
-    $('bot').textContent='Robot: '+o.reply;seslendir(o.reply,o.face,o.moves||[],o.audio,()=>tekrar(500));
+    $('bot').textContent='Robot: '+o.reply;seslendir(o.reply,o.face,o.moves||[],o.audio,()=>{sarkiDevam(300);tekrar(500)});
   }catch(e){if(bu===nesil){$('bot').textContent='Cevap alamadım: '+(e.name==='AbortError'?'çok uzun sürdü':e.message);log($('bot').textContent)}}
   finally{clearTimeout(z)}
 }
-function tekrar(ms){const bu=nesil;if($('surekli').checked)setTimeout(()=>{if(bu===nesil&&$('surekli').checked&&!document.hidden&&!dinle)basla()},ms)}
+function tekrar(ms){const bu=nesil;if($('surekli').checked)setTimeout(()=>{if(bu===nesil&&$('surekli').checked&&!document.hidden&&!dinle&&!caliyor&&!araVerildi)basla()},ms)}
 function basla(){
   const R=window.SpeechRecognition||window.webkitSpeechRecognition;
   if(!R){$('bot').textContent='Bu tarayıcı konuşmayı tanımıyor. Chrome ile aç ya da aşağıya yaz.';return}
-  sus();
+  sus();sarkiAra();
   nesil++;clearInterval(jest);clearTimeout(yuru);birak();if(kar)yolla(kumanda(0));
   const r=dinle=new R();r.lang='tr-TR';r.interimResults=true;let soz='',hata='';
   $('mik').textContent='Dinliyorum…';$('mik').classList.add('acik');
@@ -208,9 +243,10 @@ function basla(){
   r.onerror=e=>{hata=e.error;if(hata==='not-allowed')$('bot').textContent='Mikrofon izni kapalı. Chrome\'da adres çubuğundaki simgeden izin ver.';else if(hata==='network')$('bot').textContent='Konuşma tanıma için internet gerekiyor.';if(hata!=='aborted')log('Mikrofon: '+hata)};
   r.onend=()=>{if(dinle===r)dinle=null;$('mik').textContent='Konuş';$('mik').classList.remove('acik');
     if(hata==='aborted')return;
-    if(soz){susSay=0;isle(soz)}else if(!hata||hata==='no-speech'){if(++susSay<4)tekrar(300);else{susSay=0;$('bot').textContent='Seni duyamadım. Konuş düğmesine bas.'}}};
+    if(soz){susSay=0;isle(soz)}else if(!hata||hata==='no-speech'){if(++susSay<4)tekrar(300);else{susSay=0;$('bot').textContent='Seni duyamadım. Konuş düğmesine bas.'}sarkiDevam(300)}};
   try{r.start()}catch(e){log('Mikrofon: '+e.message);r.onend()}
 }
+$('sonraki').onclick=siradaki;$('kapat').onclick=sarkiKapat;
 $('mik').onclick=()=>{if(dinle){dinle.stop()}else{susSay=0;basla()}};
 $('yaz').onsubmit=e=>{e.preventDefault();const t=$('metin').value;$('metin').value='';if(dinle)dinle.abort();isle(t)};
 for(const id of['ters','surekli','oynat']){try{$(id).checked=localStorage.getItem('robot-'+id)==='1'}catch(e){}$(id).onchange=()=>{try{localStorage.setItem('robot-'+id,$(id).checked?'1':'0')}catch(e){}}}

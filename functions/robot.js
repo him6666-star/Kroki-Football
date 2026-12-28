@@ -101,3 +101,39 @@ exports.robotSohbet = onCall(
       moves: (Array.isArray(o.moves) ? o.moves : []).filter(m => MOVES.includes(m)).slice(0, 3),
     };
   });
+
+// "... cal" komutu: YouTube'da sayfaya gomulebilen ilk sarkiyi bulur. Sonuclar saklanir, YouTube arama kotasi dolmasin.
+exports.robotSarki = onCall(
+  {region: 'europe-west1', memory: '256MiB', timeoutSeconds: 30, maxInstances: 2, cors: ['https://alan-avcisi.web.app']},
+  async req => {
+    const q = String((req.data && req.data.q) || '').toLocaleLowerCase('tr').replace(/\s+/g, ' ').trim().slice(0, 100);
+    if (!q) throw new HttpsError('invalid-argument', 'Şarkı adı yok');
+    const db = admin.firestore();
+    const cache = db.collection('robotSarki').doc(encodeURIComponent(q).slice(0, 900));
+    const old = await cache.get();
+    if (old.exists && Date.now() - old.data().t < 14 * 864e5) return {items: old.data().items};
+    const day = new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10);
+    const ref = db.collection('robotKota').doc('sarki_' + day);
+    const ok = await db.runTransaction(async tx => {
+      const s = await tx.get(ref), n = (s.exists ? s.data().n : 0) + 1;
+      if (n > 80) return false;
+      tx.set(ref, {n});
+      return true;
+    });
+    if (!ok) throw new HttpsError('resource-exhausted', 'Bugünlük şarkı arama sınırı doldu');
+    try {
+      const m = await fetch('http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token?scopes=https://www.googleapis.com/auth/youtube.readonly', {headers: {'Metadata-Flavor': 'Google'}});
+      const {access_token: token} = await m.json();
+      const u = new URL('https://www.googleapis.com/youtube/v3/search');
+      u.search = new URLSearchParams({part: 'snippet', type: 'video', videoCategoryId: '10', videoEmbeddable: 'true', videoSyndicated: 'true', regionCode: 'TR', relevanceLanguage: 'tr', maxResults: '5', q});
+      const r = await fetch(u, {headers: {Authorization: 'Bearer ' + token}, signal: AbortSignal.timeout(12000)});
+      const j = await r.json();
+      if (!r.ok) throw new Error(r.status + ' ' + (j.error && j.error.message));
+      const items = (j.items || []).filter(x => x.id && x.id.videoId).map(x => ({id: x.id.videoId, title: String(x.snippet.title).slice(0, 150)}));
+      if (items.length) await cache.set({q, items, t: Date.now()});
+      return {items};
+    } catch (e) {
+      console.error('sarki', String(e && e.message || e).slice(0, 400));
+      throw new HttpsError('unavailable', 'YouTube araması çalışmadı');
+    }
+  });

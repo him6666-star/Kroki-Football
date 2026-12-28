@@ -17,13 +17,13 @@ jobs:
       - name: Seslendirme servisini ac
         run: |
           gcloud auth activate-service-account --key-file="$RUNNER_TEMP/key.json"
-          gcloud services enable texttospeech.googleapis.com --project scribble-kick
+          gcloud services enable texttospeech.googleapis.com youtube.googleapis.com --project scribble-kick
       - name: Sadece robotSohbet'i yukle
         env:
           GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/key.json
         run: |
           (cd functions && npm install --no-audit --no-fund)
-          npx -y firebase-tools@13 deploy --project scribble-kick --only "functions:robotSohbet" --non-interactive
+          npx -y firebase-tools@13 deploy --project scribble-kick --only "functions:robotSohbet,functions:robotSarki" --non-interactive
       - name: Dene
         run: |
           U=https://europe-west1-scribble-kick.cloudfunctions.net/robotSohbet
@@ -34,3 +34,7 @@ jobs:
             echo "SES $v $(stat -c %s s.mp3) bayt"
             test "$(stat -c %s s.mp3)" -gt 5000
           done
+      - name: Sarki aramasini dene
+        run: |
+          curl -s --max-time 40 -w '\nDURUM %{http_code}\n' -H 'Content-Type: application/json' -H 'Origin: https://alan-avcisi.web.app' -d '{"data":{"q":"lvbel c5"}}' https://europe-west1-scribble-kick.cloudfunctions.net/robotSarki | tee sarki.txt
+          grep -q '"id"' sarki.txt || { gcloud logging read 'resource.labels.service_name="robotsarki" severity>=WARNING' --project scribble-kick --limit 5 --freshness 10m --format='value(textPayload,jsonPayload.message)'; exit 1; }

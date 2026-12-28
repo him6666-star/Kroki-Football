@@ -33,3 +33,4 @@ exports.kitaplikOku = require('./kitaplik').kitaplikOku;
 exports.kitaplikHesapSil = require('./kitaplik').kitaplikHesapSil;
 exports.kitaplikAile = require('./kitaplik').kitaplikAile;
 exports.robotSohbet = require('./robot').robotSohbet;
+exports.robotSarki = require('./robot').robotSarki;
