@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="tr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Robot Deneme</title>
+<title>Robot</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:#eef2f6;color:#14202c;font:16px/1.4 system-ui,sans-serif;padding:16px 16px 40px;max-width:560px;margin:auto}
@@ -17,12 +17,24 @@ button:active{background:#d5e6f8}button:disabled{opacity:.45}
 #sira{min-height:48px;background:#fff;border:1px dashed #9fb0c1;border-radius:10px;padding:10px;margin-bottom:8px}
 label{display:flex;gap:10px;align-items:center;min-height:48px}
 input[type=checkbox]{width:22px;height:22px}
+#mik{min-height:84px;font-size:20px;margin-top:8px}#mik.acik{background:#b3261e;border-color:#b3261e}
+.soz{background:#fff;border-radius:10px;padding:12px;margin:8px 0;min-height:76px;overflow-wrap:anywhere}.soz p{margin:0 0 6px}
+form{display:flex;gap:8px}input[type=text]{flex:1;min-width:0;font:16px system-ui,sans-serif;min-height:48px;border:1px solid #c3ced9;border-radius:10px;padding:8px 12px}
+details{margin-top:20px}summary{font-weight:600;min-height:48px;display:flex;align-items:center;cursor:pointer}
 pre{background:#14202c;color:#cfe3f7;padding:10px;border-radius:10px;font-size:12px;height:150px;overflow:auto;white-space:pre-wrap;margin:0}
 </style></head><body>
-<h1>Robot Deneme</h1>
+<h1>Robot</h1>
 <p id="durum" role="status">Bağlı değil. Robotu aç, yere koy, sonra bağlan.</p>
 <button class="ana" id="bag">Robota bağlan</button>
-<h2>İlk deneme</h2>
+<button class="ana" id="mik">Konuş</button>
+<div class="soz"><p id="sen">Komut ver ya da soru sor: "kollarını kaldır", "dans et", "gökyüzü neden mavi?"</p><p id="bot" role="status"></p></div>
+<form id="yaz"><input type="text" id="metin" maxlength="400" placeholder="Ya da buraya yaz" aria-label="Robota yaz"><button>Gönder</button></form>
+<label><input type="checkbox" id="surekli">Cevaptan sonra yine dinle</label>
+<label><input type="checkbox" id="ters">Sağ ve sol kol karışıyorsa işaretle</label>
+<details><summary>Söyleyebileceğin komutlar</summary>
+<p>Sağ kolunu kaldır, sol kolunu indir, kollarını yana aç, el salla, belini salla, dans et, etrafında dön, ileri git, 3 saniye geri git, sağa dön, dur, gül, kız, uyu, müzik 2 çal, hikâye anlat, sesini kıs, sesini aç. İkisini birleştirebilirsin: "kollarını kaldır sonra dans et".</p></details>
+<details><summary>Düğmelerle kontrol</summary>
+<h2>Kollar</h2>
 <div class="g"><button data-k="1">Kol 1 kaldır</button><button data-k="3">Kol 1 indir</button>
 <button data-k="13">Kol 2 kaldır</button><button data-k="15">Kol 2 indir</button></div>
 <h2>Dans</h2>
@@ -36,6 +48,7 @@ pre{background:#14202c;color:#cfe3f7;padding:10px;border-radius:10px;font-size:1
 <div class="g"><button id="oyna">Sırayı oynat</button><button id="sil">Temizle</button></div>
 <label><input type="checkbox" id="ayni">Hareketi "aynı anda" türüyle ekle</label>
 <div class="g" id="liste"></div>
+</details>
 <h2>Kayıt</h2>
 <pre id="log"></pre>
 <script>
@@ -68,7 +81,7 @@ $('bag').onclick=async()=>{
     const k=await s.getCharacteristic(0xAE01);
     try{const n=await s.getCharacteristic(0xAE02);n.addEventListener('characteristicvaluechanged',e=>log('Robottan: '+hex(new Uint8Array(e.target.value.buffer))));await n.startNotifications()}catch(e){log('Robotu dinleme açılamadı: '+e.message)}
     kar=k;await bekle(400);yolla([1]);setTimeout(()=>kar===k&&yolla([1]),1600);
-    $('bag').textContent='Bağlı: '+c.name;durum('Bağlandı. 2 saniye bekle, sonra "Kol 1 kaldır"a bas.');
+    $('bag').textContent='Bağlı: '+c.name;durum('Bağlandı. 2 saniye bekle, sonra "Konuş"a bas.');
   }catch(e){durum('Bağlanamadı: '+e.message)}
   $('bag').disabled=false;
 };
@@ -86,4 +99,110 @@ const ciz=()=>$('sira').textContent=sira.length?sira.map((k,i)=>(i+1)+'. '+AD[k%
 for(const k in AD){const b=document.createElement('button');b.textContent=AD[k];b.onclick=()=>{if(sira.length>=50)return durum('En fazla 50 hareket.');sira.push(+k+($('ayni').checked?1:0));ciz()};$('liste').append(b)}
 $('oyna').onclick=()=>sira.length?yolla(program(sira)):durum('Önce hareket ekle.');
 $('sil').onclick=()=>{sira=[];ciz()};
+
+// ---- Sesli komut ve sohbet ----
+const API='https://europe-west1-scribble-kick.cloudfunctions.net/robotSohbet';
+const YUZ={normal:39,sikilmis:41,gulen:43,uykulu:45,kizgin:47};
+const kol=(i,ne)=>{const sol=$('ters').checked?i==='sag':i==='sol';return({yukari:1,asagi:3,yana:5,kapat:7,bukul:9,ac:11})[ne]+(sol?0:12)};
+const iki=ne=>[kol('sol',ne)+1,kol('sag',ne)+1];
+const HAREKET={el_salla:()=>[kol('sag','yukari'),kol('sag','bukul'),kol('sag','ac'),kol('sag','bukul'),kol('sag','ac'),kol('sag','asagi')],kollari_kaldir:()=>[...iki('yukari'),...iki('asagi')],sol_kol:()=>[kol('sol','yukari'),kol('sol','asagi')],sag_kol:()=>[kol('sag','yukari'),kol('sag','asagi')],bel_salla:()=>[25],don:()=>[27],dans:()=>DANS};
+const sade=t=>t.toLocaleLowerCase('tr').replace(/[âàá]/g,'a').replace(/[îí]/g,'i').replace(/[ûú]/g,'u').replace(/[^a-z0-9çğıöşü ]/g,' ').replace(/\s+/g,' ').trim();
+const SAYI={bir:1,iki:2,'üç':3,'dört':4,'beş':5,'altı':6,yedi:7,sekiz:8,dokuz:9,on:10};
+const sayi=t=>{for(const w of t.split(' ')){if(/^\d+$/.test(w))return+w;if(SAYI[w])return SAYI[w]}return 0};
+function parca(t){
+  const v=r=>new RegExp('(^| )('+r+')').test(t);
+  if(t.split(' ').length>7||/( mı| mi| mu| mü)( |$)|(^| )(neden|niye|nasıl|nedir|kim|kaç|hangi|nerede|ne zaman|ne demek|bilir|misin)/.test(t))return null;
+  if(/^(dur|durdur|durun|stop|yeter|sus)( |$)|^(hemen|robot|artık) (dur|sus)( |$)/.test(t))return{dur:1};
+  if(/(kaldırma|indirme|oynatma|gitme|dönme|sallama|etme)( |$)/.test(t))return null;
+  if(v('el salla|elini salla|selam ver'))return{p:HAREKET.el_salla()};
+  if(v('kol|el(in|ler)')){
+    const ne=v('indir|aşağı|kapat')?'asagi':v('yana|yanlara|aç')?'yana':v('kaldır|yukarı|havaya')?'yukari':v('bük')?'bukul':null;
+    if(!ne)return null;
+    const y=v('sağ')?'sag':v('sol')?'sol':null;
+    if(ne==='asagi')return{p:y?[kol(y,'asagi'),kol(y,'kapat')]:[...iki('asagi'),...iki('kapat')]};
+    return{p:y?[kol(y,ne)]:iki(ne)};
+  }
+  if(v('dans|oyna( |$)'))return{p:DANS};
+  if(v('bel|kıvır|sallan'))return{p:[25]};
+  if(v('ses')&&v('kıs|azalt|düşür'))return{b:[0xB3,2,4,0]};
+  if(v('ses')&&v('aç|yükselt|artır|arttır'))return{b:[0xB3,2,4,2]};
+  if(v('müzik|şarkı'))return{p:[49+2*(Math.min(5,Math.max(1,sayi(t)||1))-1)]};
+  if(v('jimnastik|spor yap'))return{b:[0xB3,2,0,0]};
+  const sn=v('saniye')?Math.min(10,Math.max(1,sayi(t)||2)):2;
+  if(v('etrafında dön|kendi etraf'))return{p:[27]};
+  if(v('sağa|sağ dön'))return{y:1,sn,p:[29]};
+  if(v('sola|sol dön'))return{y:5,sn,p:[27]};
+  if(v('geri'))return{y:7,sn,p:[37]};
+  if(v('ileri|ilerle|yürü|öne'))return{y:3,sn,p:[35]};
+  if(v('gül( |$)|gülümse|mutlu ol'))return{p:[43]};
+  if(v('kız( |$)|sinirlen|kızgın ol'))return{p:[47]};
+  if(v('uyu( |$)|uykun gel'))return{p:[45]};
+  if(/^(robot )?dön( |$)/.test(t))return{p:[27]};
+  return null;
+}
+function coz(ham){
+  const c=sade(ham).split(/ (?:ve|sonra|ardından) /).map(x=>x.replace(/^(sonra|ve) /,'')).map(parca);
+  if(!c.length||c.some(x=>!x))return null;
+  if(c.length===1||c.some(x=>x.dur))return c.find(x=>x.dur)||c[0];
+  return c.every(x=>x.p)?{p:c.flatMap(x=>x.p).slice(0,50)}:null;
+}
+let yuru=null,jest=null,nesil=0,dinle=null,gecmis=[],susSay=0;
+function yurut(y,sn){birak();const p=kumanda(y);log('Yürüt: '+hex(p)+' '+sn+' sn');yolla(p,true);sayac=setInterval(()=>yolla(p,true),100);const bu=sayac;yuru=setTimeout(()=>{if(sayac===bu)birak()},sn*1000)}
+function uygula(k){
+  if(k.dur){hepsiniDurdur();$('bot').textContent='Durdum.';return}
+  if(!kar){durum('Önce robota bağlan.');$('bot').textContent='Robota bağlı değilim.';return}
+  if(k.y)yurut(k.y,k.sn);else if(k.b)yolla([...k.b,(k.b[2]+k.b[3])&255,0xAA]);else yolla(program(k.p));
+  $('bot').textContent='Tamam.';
+}
+function hepsiniDurdur(){nesil++;clearTimeout(yuru);clearInterval(jest);birak();if(kar)yolla(kumanda(0));if(window.speechSynthesis)speechSynthesis.cancel();if(dinle)dinle.abort()}
+function seslendir(metin,yuz,hareketler,bitti){
+  const bu=nesil,son=()=>{if(son.ok)return;son.ok=1;clearInterval(jest);clearTimeout(koru);if(bu===nesil)bitti()};
+  let koru=setTimeout(son,4000+metin.length*130);
+  if(kar)yolla(program([YUZ[yuz]||39,...hareketler.flatMap(h=>HAREKET[h]?HAREKET[h]():[])].slice(0,50)));
+  if(!window.speechSynthesis){log('Bu telefonda sesli okuma yok.');return son()}
+  const mini=[()=>[kol('sag','bukul'),kol('sag','ac')],()=>[kol('sol','bukul'),kol('sol','ac')],()=>[kol('sag','yana'),kol('sag','kapat')]];let i=0;
+  clearInterval(jest);jest=setInterval(()=>{if(kar)yolla(program(mini[i++%mini.length]()))},6000);
+  speechSynthesis.cancel();
+  // Uzun metin tek parçada kesilebildiği için cümle cümle okunur.
+  const c=metin.match(/[^.!?]+[.!?]*/g)||[metin];
+  const ses=speechSynthesis.getVoices().find(v=>/^tr/i.test(v.lang));
+  window._u=c.map((t,n)=>{const u=new SpeechSynthesisUtterance(t.trim());u.lang='tr-TR';if(ses)u.voice=ses;u.pitch=1.25;if(n===c.length-1)u.onend=son;u.onerror=e=>{if(e.error!=='canceled'&&e.error!=='interrupted')log('Okuma hatası: '+e.error);son()};return u});
+  window._u.forEach(u=>speechSynthesis.speak(u));
+}
+async function isle(soz){
+  soz=soz.trim();if(!soz)return;
+  $('sen').textContent='Sen: '+soz;$('bot').textContent='';log('Duydum: '+soz);
+  const k=coz(soz);
+  if(k){if(!k.dur)nesil++;clearTimeout(yuru);clearInterval(jest);birak();uygula(k);if(!k.dur)tekrar(k.y?k.sn*1000+400:1500);return}
+  nesil++;const bu=nesil;clearInterval(jest);$('bot').textContent='Düşünüyorum…';
+  const kes=new AbortController(),z=setTimeout(()=>kes.abort(),40000);
+  try{
+    const r=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({data:{text:soz.slice(0,400),history:gecmis}}),signal:kes.signal});
+    const j=await r.json();if(bu!==nesil)return;
+    if(!j.result)throw new Error(j.error&&j.error.message||'Yanıt yok');
+    const o=j.result;gecmis=[...gecmis,{q:soz,a:o.reply}].slice(-6);
+    $('bot').textContent='Robot: '+o.reply;seslendir(o.reply,o.face,o.moves||[],()=>tekrar(500));
+  }catch(e){if(bu===nesil){$('bot').textContent='Cevap alamadım: '+(e.name==='AbortError'?'çok uzun sürdü':e.message);log($('bot').textContent)}}
+  finally{clearTimeout(z)}
+}
+function tekrar(ms){const bu=nesil;if($('surekli').checked)setTimeout(()=>{if(bu===nesil&&$('surekli').checked&&!document.hidden&&!dinle)basla()},ms)}
+function basla(){
+  const R=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!R){$('bot').textContent='Bu tarayıcı konuşmayı tanımıyor. Chrome ile aç ya da aşağıya yaz.';return}
+  if(window.speechSynthesis)speechSynthesis.cancel();
+  nesil++;clearInterval(jest);
+  const r=dinle=new R();r.lang='tr-TR';r.interimResults=true;let soz='',hata='';
+  $('mik').textContent='Dinliyorum…';$('mik').classList.add('acik');
+  r.onresult=e=>{const s=e.results[e.results.length-1];soz=s[0].transcript;$('sen').textContent='Sen: '+soz};
+  r.onerror=e=>{hata=e.error;if(hata==='not-allowed')$('bot').textContent='Mikrofon izni kapalı. Chrome\'da adres çubuğundaki simgeden izin ver.';else if(hata==='network')$('bot').textContent='Konuşma tanıma için internet gerekiyor.';if(hata!=='aborted')log('Mikrofon: '+hata)};
+  r.onend=()=>{if(dinle===r)dinle=null;$('mik').textContent='Konuş';$('mik').classList.remove('acik');
+    if(hata==='aborted')return;
+    if(soz){susSay=0;isle(soz)}else if(!hata||hata==='no-speech'){if(++susSay<4)tekrar(300);else{susSay=0;$('bot').textContent='Seni duyamadım. Konuş düğmesine bas.'}}};
+  try{r.start()}catch(e){log('Mikrofon: '+e.message);r.onend()}
+}
+$('mik').onclick=()=>{if(dinle){dinle.stop()}else{susSay=0;basla()}};
+$('yaz').onsubmit=e=>{e.preventDefault();const t=$('metin').value;$('metin').value='';if(dinle)dinle.abort();isle(t)};
+for(const id of['ters','surekli']){try{$(id).checked=localStorage.getItem('robot-'+id)==='1'}catch(e){}$(id).onchange=()=>{try{localStorage.setItem('robot-'+id,$(id).checked?'1':'0')}catch(e){}}}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)hepsiniDurdur()});
+if(window.speechSynthesis)speechSynthesis.getVoices();
 </script></body></html>

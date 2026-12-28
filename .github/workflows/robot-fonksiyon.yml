@@ -1,0 +1,29 @@
+name: Robot sohbet fonksiyonu
+on:
+  push:
+    branches: [main]
+    paths: ["functions/robot.js", ".github/workflows/robot-fonksiyon.yml"]
+  workflow_dispatch:
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Anahtari yaz
+        run: echo '${{ secrets.FIREBASE_KEY }}' > "$RUNNER_TEMP/key.json"
+      - name: Sadece robotSohbet'i yukle
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/key.json
+        run: |
+          (cd functions && npm install --no-audit --no-fund)
+          npx -y firebase-tools@13 deploy --project scribble-kick --only "functions:robotSohbet" --non-interactive
+      - name: Dene
+        run: |
+          U=https://europe-west1-scribble-kick.cloudfunctions.net/robotSohbet
+          for q in "Merhaba, sen kimsin?" "Gökyüzü neden mavi?"; do
+            curl -s --max-time 45 -w '\nDURUM %{http_code} SURE %{time_total}\n' -H 'Content-Type: application/json' -H 'Origin: https://alan-avcisi.web.app' -d "{\"data\":{\"text\":\"$q\"}}" $U | tee yanit.txt
+            grep -q '"reply"' yanit.txt
+          done
